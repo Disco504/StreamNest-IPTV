@@ -106,11 +106,16 @@ public class PlayerActivity extends Activity {
         String name;
         String url;
         String logo;
+        String programTitle;
+        String programDescription;
 
-        RecentChannel(String name, String url, String logo) {
+        RecentChannel(String name, String url, String logo,
+                      String programTitle, String programDescription) {
             this.name = name;
             this.url = url;
             this.logo = logo;
+            this.programTitle = programTitle;
+            this.programDescription = programDescription;
         }
     }
 
@@ -210,7 +215,9 @@ public class PlayerActivity extends Activity {
         try { saved = new JSONArray(prefs.getString("channels", "[]")); } catch (Exception ignored) {}
         JSONArray updated = new JSONArray();
         try {
-            updated.put(new JSONObject().put("name", channelName == null ? "Channel" : channelName).put("url", streamUrl).put("logo", channelLogo == null ? "" : channelLogo));
+            updated.put(new JSONObject().put("name", channelName == null ? "Channel" : channelName).put("url", streamUrl).put("logo", channelLogo == null ? "" : channelLogo)
+                    .put("program_title", programTitle == null ? "" : programTitle)
+                    .put("program_description", programDescription == null ? "" : programDescription));
             for (int i = 0; i < saved.length() && updated.length() < RECENT_LIMIT; i++) {
                 JSONObject item = saved.optJSONObject(i);
                 if (item == null || streamUrl.equals(item.optString("url"))) continue;
@@ -230,7 +237,11 @@ public class PlayerActivity extends Activity {
                 if (item == null) continue;
                 String url = item.optString("url", "");
                 if (url.isEmpty()) continue;
-                recentChannels.add(new RecentChannel(item.optString("name", "Channel"), url, item.optString("logo", "")));
+                recentChannels.add(new RecentChannel(
+                        item.optString("name", "Channel"), url,
+                        item.optString("logo", ""),
+                        item.optString("program_title", ""),
+                        item.optString("program_description", "")));
             }
         } catch (Exception e) { Log.e(TAG, "Could not load recent channels", e); }
     }
@@ -515,14 +526,14 @@ public class PlayerActivity extends Activity {
         streamUrl = channel.url;
         channelName = channel.name;
         channelLogo = channel.logo;
-        programTitle = "";
-        programDescription = "";
+        programTitle = channel.programTitle;
+        programDescription = channel.programDescription;
 
         getIntent().putExtra("stream_url", streamUrl);
         getIntent().putExtra("channel_name", channelName);
         getIntent().putExtra("channel_logo", channelLogo);
-        getIntent().putExtra("program_title", "");
-        getIntent().putExtra("program_description", "");
+        getIntent().putExtra("program_title", programTitle);
+        getIntent().putExtra("program_description", programDescription);
 
         getSharedPreferences("streamnest_player_state", MODE_PRIVATE).edit()
                 .putString("last_channel_url", streamUrl)
@@ -863,6 +874,19 @@ public class PlayerActivity extends Activity {
             }
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (!isFinishing() && getIntent().getBooleanExtra("is_live_stream", true)) {
+            if (player != null && playerListener != null) {
+                player.removeListener(playerListener);
+                playerListener = null;
+            }
+            PlaybackManager.get(this).release();
+            player = null;
+        }
     }
 
     @Override
