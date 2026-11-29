@@ -6992,7 +6992,7 @@ if (categoryPrograms == null) {
     private void updateGuidePreviewProgramInfo(Channel channel) {
         if (channel == null || guidePreviewProgramInfoView == null) return;
 
-        if (!phoneGuideLayout) {
+        if (isTelevisionDevice()) {
             guidePreviewProgramInfoView.setLineSpacing(dp(-2), 1.0f);
         }
 
