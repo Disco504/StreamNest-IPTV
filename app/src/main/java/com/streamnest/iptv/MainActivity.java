@@ -5134,13 +5134,36 @@ public class MainActivity extends Activity {
         guidePreviewChannelLogoView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         int logoSize = dp(phoneGuideLayout ? 36 : 64);
         LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(logoSize, logoSize);
-        logoParams.gravity = android.view.Gravity.CENTER_HORIZONTAL;
-        previewInfo.addView(guidePreviewChannelLogoView, logoParams);
         guidePreviewChannelNameView = label("Now Playing", 16);
-        previewInfo.addView(guidePreviewChannelNameView);
+        if (!phoneGuideLayout) {
+            LinearLayout previewHeader = new LinearLayout(this);
+            previewHeader.setOrientation(LinearLayout.HORIZONTAL);
+            previewHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            logoParams.gravity = android.view.Gravity.END;
+            previewHeader.addView(guidePreviewChannelNameView,
+                    new LinearLayout.LayoutParams(
+                            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            previewHeader.addView(guidePreviewChannelLogoView, logoParams);
+            previewInfo.addView(previewHeader,
+                    new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT));
+        } else {
+            logoParams.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+            previewInfo.addView(guidePreviewChannelLogoView, logoParams);
+            previewInfo.addView(guidePreviewChannelNameView);
+        }
         guidePreviewProgramInfoView = label(
                 "Programme information unavailable", 13);
-        previewInfo.addView(guidePreviewProgramInfoView);
+        if (!phoneGuideLayout) {
+            guidePreviewProgramInfoView.setPadding(0, dp(12), 0, 0);
+            previewInfo.addView(guidePreviewProgramInfoView,
+                    new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT));
+        } else {
+            previewInfo.addView(guidePreviewProgramInfoView);
+        }
         previewRow.addView(previewInfo, new LinearLayout.LayoutParams(
                 0, previewHeight, phoneGuideLayout ? 0.8f : 0.65f));
 
@@ -6317,24 +6340,12 @@ if (categoryPrograms == null) {
                         long gapStop = Math.min(startTime, gapCursor + slotMillis);
                         int gapMinutes = Math.max(1, (int) Math.ceil(
                                 (gapStop - gapCursor) / 60000.0));
-                        TextView gap = label(
-                                rowName
-                                        + "  " + clock.format(new Date(gapCursor)), 12);
-                        gap.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.LEFT);
-                        gap.setPadding(dp(4), dp(3), dp(4), dp(3));
-                        android.graphics.drawable.GradientDrawable gapBackground =
-                        new android.graphics.drawable.GradientDrawable();
-                gapBackground.setColor(PANEL);
-                gapBackground.setStroke(dp(1), 0xFF101827);
-                gap.setBackground(gapBackground);
-                        configureGuideNoInfoBrick(gap, rowChannel);
-                        gap.setMaxLines(3);
-                        gap.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                        LinearLayout.LayoutParams gapParams =
+                        View gapSpacer = new View(this);
+                LinearLayout.LayoutParams gapParams =
                                 new LinearLayout.LayoutParams(
                                         Math.max(1, dp(gapMinutes * pixelsPerMinute)),
                                         rowHeight);
-                        row.addView(gap, gapParams);
+                        row.addView(gapSpacer, gapParams);
                         gapCursor = gapStop;
                     }
                 }
@@ -6418,24 +6429,13 @@ if (categoryPrograms == null) {
                 long gapStop = Math.min(gridEnd, cursor + slotMillis);
                 int gapMinutes = Math.max(1, (int) Math.ceil(
                         (gapStop - cursor) / 60000.0));
-                TextView gap = label(
-                        rowName, 12);
-                gap.setGravity(android.view.Gravity.CENTER);
-                gap.setPadding(dp(4), dp(3), dp(4), dp(3));
-                android.graphics.drawable.GradientDrawable gapBackground =
-                        new android.graphics.drawable.GradientDrawable();
-                gapBackground.setColor(PANEL);
-                gapBackground.setStroke(dp(1), 0xFF101827);
-                gap.setBackground(gapBackground);
-                configureGuideNoInfoBrick(gap, rowChannel);
-                gap.setMaxLines(3);
-                gap.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                View gapSpacer = new View(this);
                 LinearLayout.LayoutParams gapParams =
                         new LinearLayout.LayoutParams(
                                 Math.max(1, dp(gapMinutes * pixelsPerMinute)),
                                 rowHeight);
 
-                row.addView(gap, gapParams);
+                row.addView(gapSpacer, gapParams);
                 cursor = gapStop;
             }
 
