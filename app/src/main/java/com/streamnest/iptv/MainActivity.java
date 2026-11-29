@@ -5129,7 +5129,7 @@ public class MainActivity extends Activity {
         LinearLayout previewInfo = new LinearLayout(this);
         previewInfo.setOrientation(LinearLayout.VERTICAL);
         previewInfo.setBackgroundColor(PANEL);
-        previewInfo.setPadding(dp(10), dp(8), dp(8), dp(8));
+        previewInfo.setPadding(dp(10), phoneGuideLayout ? dp(8) : 0, dp(8), dp(8));
         guidePreviewChannelLogoView = new android.widget.ImageView(this);
         guidePreviewChannelLogoView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         int logoSize = dp(phoneGuideLayout ? 36 : 64);
@@ -5156,7 +5156,7 @@ public class MainActivity extends Activity {
         guidePreviewProgramInfoView = label(
                 "Programme information unavailable", 13);
         if (!phoneGuideLayout) {
-            guidePreviewProgramInfoView.setPadding(0, dp(12), 0, 0);
+            guidePreviewProgramInfoView.setPadding(0, 0, 0, 0);
             previewInfo.addView(guidePreviewProgramInfoView,
                     new LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
@@ -6133,15 +6133,16 @@ if (categoryPrograms == null) {
 
 
         SimpleDateFormat dateTimeLabel =
-                new SimpleDateFormat("EEE, MMM d\nh:mm a", Locale.getDefault());
-        TextView channelHeader = label(dateTimeLabel.format(new Date()), 11);
+                new SimpleDateFormat("EEE, MMM d  h:mm a", Locale.getDefault());
+        TextView channelHeader = label(dateTimeLabel.format(new Date()), phoneGuideLayout ? 11 : 15);
+        channelHeader.setSingleLine(true);
         channelHeader.setGravity(android.view.Gravity.CENTER);
         channelHeader.setPadding(dp(3), dp(3), dp(3), dp(3));
         channelHeader.setBackgroundColor(PANEL);
 
         for (long time = gridStart; time < gridEnd;
                 time += slotMillis) {
-            TextView tick = label(clock.format(new Date(time)), 11);
+            TextView tick = label(clock.format(new Date(time)), phoneGuideLayout ? 11 : 14);
             tick.setGravity(android.view.Gravity.CENTER);
             tick.setPadding(dp(2), dp(4), dp(2), dp(4));
             tick.setBackgroundColor(PANEL);
