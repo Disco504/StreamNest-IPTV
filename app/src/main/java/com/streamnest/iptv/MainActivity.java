@@ -6341,12 +6341,21 @@ if (categoryPrograms == null) {
                         long gapStop = Math.min(startTime, gapCursor + slotMillis);
                         int gapMinutes = Math.max(1, (int) Math.ceil(
                                 (gapStop - gapCursor) / 60000.0));
-                        View gapSpacer = new View(this);
-                LinearLayout.LayoutParams gapParams =
+                        TextView gapBrick = label(rowName, 11);
+                        gapBrick.setGravity(android.view.Gravity.CENTER);
+                        gapBrick.setSingleLine(true);
+                        gapBrick.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        android.graphics.drawable.GradientDrawable gapBackground =
+                                new android.graphics.drawable.GradientDrawable();
+                        gapBackground.setColor(PANEL);
+                        gapBackground.setCornerRadius(dp(4));
+                        gapBackground.setStroke(dp(1), 0xFF101827);
+                        gapBrick.setBackground(gapBackground);
+                        LinearLayout.LayoutParams gapParams =
                                 new LinearLayout.LayoutParams(
                                         Math.max(1, dp(gapMinutes * pixelsPerMinute)),
                                         rowHeight);
-                        row.addView(gapSpacer, gapParams);
+                        row.addView(gapBrick, gapParams);
                         gapCursor = gapStop;
                     }
                 }
@@ -6430,13 +6439,21 @@ if (categoryPrograms == null) {
                 long gapStop = Math.min(gridEnd, cursor + slotMillis);
                 int gapMinutes = Math.max(1, (int) Math.ceil(
                         (gapStop - cursor) / 60000.0));
-                View gapSpacer = new View(this);
+                TextView gapBrick = label(rowName, 11);
+                gapBrick.setGravity(android.view.Gravity.CENTER);
+                gapBrick.setSingleLine(true);
+                gapBrick.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                android.graphics.drawable.GradientDrawable gapBackground =
+                        new android.graphics.drawable.GradientDrawable();
+                gapBackground.setColor(PANEL);
+                gapBackground.setCornerRadius(dp(4));
+                gapBackground.setStroke(dp(1), 0xFF101827);
+                gapBrick.setBackground(gapBackground);
                 LinearLayout.LayoutParams gapParams =
                         new LinearLayout.LayoutParams(
                                 Math.max(1, dp(gapMinutes * pixelsPerMinute)),
                                 rowHeight);
-
-                row.addView(gapSpacer, gapParams);
+                row.addView(gapBrick, gapParams);
                 cursor = gapStop;
             }
 
