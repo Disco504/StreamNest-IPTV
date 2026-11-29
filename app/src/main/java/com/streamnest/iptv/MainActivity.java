@@ -6134,7 +6134,7 @@ if (categoryPrograms == null) {
 
         SimpleDateFormat dateTimeLabel =
                 new SimpleDateFormat("EEE, MMM d  h:mm a", Locale.getDefault());
-        TextView channelHeader = label(dateTimeLabel.format(new Date()), phoneGuideLayout ? 11 : 15);
+        TextView channelHeader = label(dateTimeLabel.format(new Date()), isPhoneLayout() ? 11 : 15);
         channelHeader.setSingleLine(true);
         channelHeader.setGravity(android.view.Gravity.CENTER);
         channelHeader.setPadding(dp(3), dp(3), dp(3), dp(3));
@@ -6142,7 +6142,7 @@ if (categoryPrograms == null) {
 
         for (long time = gridStart; time < gridEnd;
                 time += slotMillis) {
-            TextView tick = label(clock.format(new Date(time)), phoneGuideLayout ? 11 : 14);
+            TextView tick = label(clock.format(new Date(time)), isPhoneLayout() ? 11 : 14);
             tick.setGravity(android.view.Gravity.CENTER);
             tick.setPadding(dp(2), dp(4), dp(2), dp(4));
             tick.setBackgroundColor(PANEL);
