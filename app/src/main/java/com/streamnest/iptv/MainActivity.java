@@ -6992,6 +6992,10 @@ if (categoryPrograms == null) {
     private void updateGuidePreviewProgramInfo(Channel channel) {
         if (channel == null || guidePreviewProgramInfoView == null) return;
 
+        if (!phoneGuideLayout) {
+            guidePreviewProgramInfoView.setLineSpacing(dp(-2), 1.0f);
+        }
+
         if (guidePreviewChannelLogoView != null) {
             String logoUrl = channel.logoUrl == null ? "" : channel.logoUrl.trim();
             Object loadedLogo = guidePreviewChannelLogoView.getTag();
