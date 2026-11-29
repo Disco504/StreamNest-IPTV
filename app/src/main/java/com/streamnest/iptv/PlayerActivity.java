@@ -61,6 +61,8 @@ public class PlayerActivity extends Activity {
     private String streamUrl;
     private String channelName;
     private String channelLogo;
+    private String channelGroup;
+    private String epgChannelId;
     private String programTitle;
     private String programDescription;
     private TextView programInfoView;
@@ -108,14 +110,19 @@ public class PlayerActivity extends Activity {
         String logo;
         String programTitle;
         String programDescription;
+        String category;
+        String epgChannelId;
 
         RecentChannel(String name, String url, String logo,
-                      String programTitle, String programDescription) {
+                      String programTitle, String programDescription,
+                      String category, String epgChannelId) {
             this.name = name;
             this.url = url;
             this.logo = logo;
             this.programTitle = programTitle;
             this.programDescription = programDescription;
+            this.category = category;
+            this.epgChannelId = epgChannelId;
         }
     }
 
@@ -127,6 +134,8 @@ public class PlayerActivity extends Activity {
         streamUrl = getIntent().getStringExtra("stream_url");
         channelName = getIntent().getStringExtra("channel_name");
         channelLogo = getIntent().getStringExtra("channel_logo");
+        channelGroup = getIntent().getStringExtra("channel_group");
+        epgChannelId = getIntent().getStringExtra("epg_channel_id");
         programTitle = getIntent().getStringExtra("program_title");
         programDescription = getIntent().getStringExtra("program_description");
 
@@ -217,7 +226,9 @@ public class PlayerActivity extends Activity {
         try {
             updated.put(new JSONObject().put("name", channelName == null ? "Channel" : channelName).put("url", streamUrl).put("logo", channelLogo == null ? "" : channelLogo)
                     .put("program_title", programTitle == null ? "" : programTitle)
-                    .put("program_description", programDescription == null ? "" : programDescription));
+                    .put("program_description", programDescription == null ? "" : programDescription)
+                    .put("category", channelGroup == null ? "" : channelGroup)
+                    .put("epg_channel_id", epgChannelId == null ? "" : epgChannelId));
             for (int i = 0; i < saved.length() && updated.length() < RECENT_LIMIT; i++) {
                 JSONObject item = saved.optJSONObject(i);
                 if (item == null || streamUrl.equals(item.optString("url"))) continue;
@@ -241,7 +252,9 @@ public class PlayerActivity extends Activity {
                         item.optString("name", "Channel"), url,
                         item.optString("logo", ""),
                         item.optString("program_title", ""),
-                        item.optString("program_description", "")));
+                        item.optString("program_description", ""),
+                    item.optString("category", ""),
+                    item.optString("epg_channel_id", "")));
             }
         } catch (Exception e) { Log.e(TAG, "Could not load recent channels", e); }
     }
@@ -503,6 +516,10 @@ public class PlayerActivity extends Activity {
         if (channelName != null && !channelName.trim().isEmpty()) {
             info.append(channelName.trim());
         }
+        if (channelGroup != null && !channelGroup.trim().isEmpty()) {
+            if (info.length() > 0) info.append("\n");
+            info.append("Category: ").append(channelGroup.trim());
+        }
         if (programTitle != null && !programTitle.trim().isEmpty()) {
             if (info.length() > 0) info.append("\n");
             info.append(programTitle.trim());
@@ -528,10 +545,14 @@ public class PlayerActivity extends Activity {
         channelLogo = channel.logo;
         programTitle = channel.programTitle;
         programDescription = channel.programDescription;
+        channelGroup = channel.category;
+        epgChannelId = channel.epgChannelId;
 
         getIntent().putExtra("stream_url", streamUrl);
         getIntent().putExtra("channel_name", channelName);
         getIntent().putExtra("channel_logo", channelLogo);
+        getIntent().putExtra("channel_group", channelGroup);
+        getIntent().putExtra("epg_channel_id", epgChannelId);
         getIntent().putExtra("program_title", programTitle);
         getIntent().putExtra("program_description", programDescription);
 

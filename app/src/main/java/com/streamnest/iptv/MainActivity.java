@@ -5043,6 +5043,7 @@ public class MainActivity extends Activity {
     }
 
 
+    private android.widget.ImageView guidePreviewChannelLogoView;
     private TextView guidePreviewChannelNameView;
     private TextView guidePreviewProgramInfoView;
     private ArrayList<EpgProgram> guidePrograms = new ArrayList<>();
@@ -5129,6 +5130,12 @@ public class MainActivity extends Activity {
         previewInfo.setOrientation(LinearLayout.VERTICAL);
         previewInfo.setBackgroundColor(PANEL);
         previewInfo.setPadding(dp(10), dp(8), dp(8), dp(8));
+        guidePreviewChannelLogoView = new android.widget.ImageView(this);
+        guidePreviewChannelLogoView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        int logoSize = dp(phoneGuideLayout ? 36 : 64);
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(logoSize, logoSize);
+        logoParams.gravity = android.view.Gravity.CENTER_HORIZONTAL;
+        previewInfo.addView(guidePreviewChannelLogoView, logoParams);
         guidePreviewChannelNameView = label("Now Playing", 16);
         previewInfo.addView(guidePreviewChannelNameView);
         guidePreviewProgramInfoView = label(
@@ -6967,6 +6974,17 @@ if (categoryPrograms == null) {
     private void updateGuidePreviewProgramInfo(Channel channel) {
         if (channel == null || guidePreviewProgramInfoView == null) return;
 
+        if (guidePreviewChannelLogoView != null) {
+            String logoUrl = channel.logoUrl == null ? "" : channel.logoUrl.trim();
+            Object loadedLogo = guidePreviewChannelLogoView.getTag();
+            if (logoUrl.isEmpty()) {
+                guidePreviewChannelLogoView.setTag(null);
+                guidePreviewChannelLogoView.setImageDrawable(null);
+            } else if (!logoUrl.equals(loadedLogo)) {
+                loadChannelLogo(guidePreviewChannelLogoView, logoUrl);
+            }
+        }
+
         long now = System.currentTimeMillis();
         EpgProgram current = null;
         EpgProgram next = null;
@@ -6988,6 +7006,9 @@ if (categoryPrograms == null) {
 
         SimpleDateFormat clock = new SimpleDateFormat("h:mm a", Locale.getDefault());
         StringBuilder info = new StringBuilder();
+        if (channel.group != null && !channel.group.trim().isEmpty()) {
+            info.append("Category: ").append(channel.group.trim()).append("\n");
+        }
         info.append("Time: ").append(clock.format(new Date(now)));
 
         if (current != null) {
@@ -7172,6 +7193,8 @@ private void playChannel(Channel channel) {
         Intent intent = new Intent(this, PlayerActivity.class);
         intent.putExtra("channel_name", channel.name);
         intent.putExtra("channel_logo", channel.logoUrl);
+        intent.putExtra("channel_group", channel.group);
+        intent.putExtra("epg_channel_id", channel.tvgId);
         String programTitle = "";
         String programDescription = "";
         String channelId = channel.tvgId == null ? "" : normalizeEpgId(channel.tvgId);
