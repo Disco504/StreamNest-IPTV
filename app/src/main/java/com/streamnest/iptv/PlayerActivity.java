@@ -894,6 +894,14 @@ public class PlayerActivity extends Activity {
                 return true;
             }
         }
+        if (getIntent().getBooleanExtra("is_live_stream", true)
+                && (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_ESCAPE)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN
+                    || event.getAction() == KeyEvent.ACTION_UP) {
+                if (event.getAction() == KeyEvent.ACTION_UP) finish();
+                return true;
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 
