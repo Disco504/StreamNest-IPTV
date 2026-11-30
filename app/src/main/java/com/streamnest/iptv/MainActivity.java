@@ -6262,14 +6262,8 @@ if (categoryPrograms == null) {
                 updateGuideChannelNameCell(v, rowChannel, focused);
                 channelLabel.setSelected(focused);
                 if (focused && isTelevisionDevice()) {
-                    ScrollView scroll = rowScrollRef[0];
-                    if (scroll != null) {
-                        scroll.post(() -> {
-                            int targetY = v.getTop() + v.getHeight() / 2
-                                    - scroll.getHeight() / 2;
-                            scroll.scrollTo(0, Math.max(0, targetY));
-                        });
-                    }
+                    v.requestRectangleOnScreen(new android.graphics.Rect(
+                            0, 0, v.getWidth(), v.getHeight()), false);
                 }
             });
             channelCell.addView(channelLabel, new LinearLayout.LayoutParams(
@@ -6395,8 +6389,11 @@ if (categoryPrograms == null) {
                 brick.setOnFocusChangeListener((v, focused) -> {
                     v.setBackground(focused ? focusedBrick : normalBrick);
                     v.setSelected(focused);
+                    if (focused && isTelevisionDevice()) {
+                        v.requestRectangleOnScreen(new android.graphics.Rect(
+                                0, 0, v.getWidth(), v.getHeight()), false);
+                    }
                 });
-
                 brick.setOnClickListener(v -> {
                 selectGuideChannel(rowChannel);
             });
@@ -6660,6 +6657,11 @@ if (categoryPrograms == null) {
         timeline.setOrientation(LinearLayout.VERTICAL);
         timeline.addView(timelineHeader, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, guideHeaderHeight));
+        if (!isPhoneLayout()) {
+            guideContentFrame.removeView(guideDivider);
+            timeline.addView(guideDivider, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+        }
         timeline.addView(guideVerticalScroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
