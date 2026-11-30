@@ -5231,6 +5231,7 @@ public class MainActivity extends Activity {
 
         View guideDivider = new View(this);
         guideDivider.setBackgroundColor(0xFF777777);
+        guideDivider.setVisibility(phoneGuideLayout ? View.VISIBLE : View.GONE);
         android.widget.FrameLayout.LayoutParams dividerParams =
                 new android.widget.FrameLayout.LayoutParams(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
@@ -6658,8 +6659,9 @@ if (categoryPrograms == null) {
         timeline.addView(timelineHeader, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, guideHeaderHeight));
         if (!isPhoneLayout()) {
-            guideContentFrame.removeView(guideDivider);
-            timeline.addView(guideDivider, new LinearLayout.LayoutParams(
+            View gridDivider = new View(this);
+            gridDivider.setBackgroundColor(0xFF777777);
+            timeline.addView(gridDivider, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
         }
         timeline.addView(guideVerticalScroll, new LinearLayout.LayoutParams(
