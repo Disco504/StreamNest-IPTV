@@ -915,34 +915,37 @@ public class MainActivity extends Activity {
             if (isTelevisionDevice()) {
                 android.content.SharedPreferences handoff =
                         getSharedPreferences("streamnest_player_state", MODE_PRIVATE);
+                boolean pendingUpdate =
+                        handoff.getBoolean("pending_recent_channel_update", false);
+                String recentUrl = pendingUpdate
+                        ? handoff.getString("last_channel_url", "")
+                        : getPreferences(MODE_PRIVATE).getString("last_channel_url", "");
 
-                if (handoff.getBoolean("pending_recent_channel_update", false)) {
-                    String recentUrl = handoff.getString("last_channel_url", "");
-                    Channel matchedChannel = null;
-
-                    for (Channel channel : channels) {
-                        if (channel != null && channel.url != null
-                                && channel.url.equals(recentUrl)) {
-                            matchedChannel = channel;
-                            break;
-                        }
+                Channel matchedChannel = null;
+                for (Channel channel : channels) {
+                    if (channel != null && channel.url != null
+                            && channel.url.equals(recentUrl)) {
+                        matchedChannel = channel;
+                        break;
                     }
+                }
 
-                    if (matchedChannel != null) {
-                        guidePreviewChannel = matchedChannel;
-                        getPreferences(MODE_PRIVATE).edit()
-                                .putString("last_channel_url", matchedChannel.url)
-                                .putString("last_channel_name", matchedChannel.name)
-                                .apply();
+                if (matchedChannel != null) {
+                    guidePreviewChannel = matchedChannel;
+                    getPreferences(MODE_PRIVATE).edit()
+                            .putString("last_channel_url", matchedChannel.url)
+                            .putString("last_channel_name", matchedChannel.name)
+                            .apply();
 
-                        if (guidePreviewChannelNameView != null) {
-                            guidePreviewChannelNameView.setText(matchedChannel.name);
-                        }
-                        updateGuidePreviewProgramInfo(matchedChannel);
-                        refreshGuideChannelNameBorders();
-                        focusGuideSelectedCategory();
+                    if (guidePreviewChannelNameView != null) {
+                        guidePreviewChannelNameView.setText(matchedChannel.name);
                     }
+                    updateGuidePreviewProgramInfo(matchedChannel);
+                    refreshGuideChannelNameBorders();
+                    focusGuideSelectedCategory();
+                }
 
+                if (pendingUpdate) {
                     handoff.edit()
                             .putBoolean("pending_recent_channel_update", false)
                             .apply();
@@ -3797,6 +3800,9 @@ public class MainActivity extends Activity {
                         && ((TextView) child).getText().toString()
                         .startsWith(group + " (")) {
                     child.requestFocus();
+                    child.post(() -> child.requestRectangleOnScreen(
+                            new android.graphics.Rect(
+                                    0, 0, child.getWidth(), child.getHeight()), false));
                     return;
                 }
             }
@@ -6263,8 +6269,9 @@ if (categoryPrograms == null) {
                 updateGuideChannelNameCell(v, rowChannel, focused);
                 channelLabel.setSelected(focused);
                 if (focused && isTelevisionDevice()) {
-                    v.requestRectangleOnScreen(new android.graphics.Rect(
-                            0, 0, v.getWidth(), v.getHeight()), false);
+                    v.post(() -> v.requestRectangleOnScreen(
+                new android.graphics.Rect(
+                        0, 0, v.getWidth(), v.getHeight()), true));
                 }
             });
             channelCell.addView(channelLabel, new LinearLayout.LayoutParams(
@@ -6391,8 +6398,9 @@ if (categoryPrograms == null) {
                     v.setBackground(focused ? focusedBrick : normalBrick);
                     v.setSelected(focused);
                     if (focused && isTelevisionDevice()) {
-                        v.requestRectangleOnScreen(new android.graphics.Rect(
-                                0, 0, v.getWidth(), v.getHeight()), false);
+                        v.post(() -> v.requestRectangleOnScreen(
+                new android.graphics.Rect(
+                        0, 0, v.getWidth(), v.getHeight()), true));
                     }
                 });
                 brick.setOnClickListener(v -> {
