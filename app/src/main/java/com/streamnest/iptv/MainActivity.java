@@ -117,6 +117,7 @@ public class MainActivity extends Activity {
     private boolean startupPreviewSuppressed = false;
     private View startupCoverView;
     private boolean startupPlayerLaunched = false;
+    private boolean restoreBackgroundLiveAfterVod = false;
     private boolean guideBackLongPressHandled = false;
     private ScrollView guideCategoryScrollView;
     private ScrollView guideMainMenuScroll;
@@ -912,6 +913,10 @@ public class MainActivity extends Activity {
             removeStartupCover();
             startupPlayerLaunched = false;
         }
+        if (restoreBackgroundLiveAfterVod && isTelevisionDevice()) {
+            restoreBackgroundLiveAfterVod = false;
+            restoreBackgroundLivePlayback(!showingTvGuide);
+        }
         if (showingTvGuide && previewPlayerView != null) {
             if (isTelevisionDevice()) {
                 android.content.SharedPreferences handoff =
@@ -955,10 +960,40 @@ public class MainActivity extends Activity {
                 PlaybackManager playbackManager = PlaybackManager.get(this);
                 if (playbackManager.getPlayer() != null) {
                     playbackManager.attach(previewPlayerView);
+                    playbackManager.getPlayer().setVolume(1f);
+                } else {
+                    restoreBackgroundLivePlayback(false);
                 }
             } else if (guidePreviewChannel != null) {
                 playGuidePreview(guidePreviewChannel);
             }
+        }
+    }
+
+    private void restoreBackgroundLivePlayback(boolean muted) {
+        if (!isTelevisionDevice()) return;
+
+        String lastUrl = getPreferences(MODE_PRIVATE)
+                .getString("last_channel_url", "");
+        if (lastUrl == null || lastUrl.trim().isEmpty()) return;
+
+        PlaybackManager playbackManager = PlaybackManager.get(this);
+        ExoPlayer player = playbackManager.getOrCreatePlayer(true);
+        boolean needsLoad = player.getMediaItemCount() == 0;
+
+        if (needsLoad) {
+            player.setMediaItem(MediaItem.fromUri(Uri.parse(lastUrl)));
+            player.prepare();
+        }
+
+        player.setVolume(muted ? 0f : 1f);
+
+        if (showingTvGuide && previewPlayerView != null) {
+            playbackManager.attach(previewPlayerView);
+        }
+
+        if (needsLoad || !player.isPlaying()) {
+            player.play();
         }
     }
 
@@ -1213,6 +1248,10 @@ public class MainActivity extends Activity {
         showingLiveTv = false;
         showingTvGuide = false;
         showingTvVod = true;
+        if (isTelevisionDevice()) {
+            ExoPlayer livePlayer = PlaybackManager.get(this).getPlayer();
+            if (livePlayer != null) livePlayer.setVolume(0f);
+        }
 
         screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
@@ -2246,6 +2285,7 @@ public class MainActivity extends Activity {
     private void playVodItem(Channel item) {
         if (item == null || item.url == null || item.url.trim().isEmpty()) return;
         releaseGuidePreviewPlayer();
+        restoreBackgroundLiveAfterVod = isTelevisionDevice();
         Intent intent = new Intent(this, PlayerActivity.class);
         intent.putExtra("channel_name", item.name);
         intent.putExtra("stream_url", item.url);
@@ -2281,6 +2321,7 @@ public class MainActivity extends Activity {
         if (urls.isEmpty()) return;
 
         releaseGuidePreviewPlayer();
+        restoreBackgroundLiveAfterVod = isTelevisionDevice();
         Intent intent = new Intent(this, PlayerActivity.class);
         intent.putExtra("channel_name", names.get(0));
         intent.putExtra("stream_url", urls.get(0));
@@ -2454,6 +2495,10 @@ public class MainActivity extends Activity {
         showingTvGuide = false;
         showingTvVod = false;
         showingTvSeries = true;
+        if (isTelevisionDevice()) {
+            ExoPlayer livePlayer = PlaybackManager.get(this).getPlayer();
+            if (livePlayer != null) livePlayer.setVolume(0f);
+        }
 
         screen = new LinearLayout(this);
         screen.setOrientation(LinearLayout.VERTICAL);
@@ -5081,8 +5126,11 @@ public class MainActivity extends Activity {
             if (previewPlayerView != null) {
                 PlaybackManager playbackManager = PlaybackManager.get(this);
                 if (playbackManager.getPlayer() != null) {
-                    playbackManager.attach(previewPlayerView);
-                }
+                        playbackManager.attach(previewPlayerView);
+                        playbackManager.getPlayer().setVolume(1f);
+                    } else {
+                        restoreBackgroundLivePlayback(false);
+                    }
             }
             return;
         }
