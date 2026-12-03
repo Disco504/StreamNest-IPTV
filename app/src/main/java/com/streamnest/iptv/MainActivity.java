@@ -103,6 +103,7 @@ public class MainActivity extends Activity {
     private String activePlaylistId = "";
 
     private LinearLayout screen;
+    private LinearLayout tvGuideScreen;
     private LinearLayout categoryPanel;
     private TextView phoneCategoryButton;
     private LinearLayout channelPanel;
@@ -1209,7 +1210,6 @@ public class MainActivity extends Activity {
                     .show();
             return;
         }
-        releaseGuidePreview();
         showingLiveTv = false;
         showingTvGuide = false;
         showingTvVod = true;
@@ -2450,7 +2450,6 @@ public class MainActivity extends Activity {
                     .show();
             return;
         }
-        releaseGuidePreview();
         showingLiveTv = false;
         showingTvGuide = false;
         showingTvVod = false;
@@ -3861,7 +3860,7 @@ public class MainActivity extends Activity {
             } else if ("SEARCH".equals(title)) {
                 showSearchDialog();
             } else if ("TV GUIDE".equals(title)) {
-                showTvGuide();
+                showTvGuideFromMenu();
             } else if ("MOVIES".equals(title)) {
                 showMovies();
             } else if ("TV SERIES".equals(title)) {
@@ -5067,6 +5066,30 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void showTvGuideFromMenu() {
+        if (isTelevisionDevice() && tvGuideScreen != null && !channels.isEmpty()) {
+            screen = tvGuideScreen;
+            showingLiveTv = false;
+            showingTvGuide = true;
+            showingTvVod = false;
+            showingMovieDetails = false;
+            showingTvSeries = false;
+            showingTvSeriesEpisodes = false;
+
+            setContentView(screen);
+
+            if (previewPlayerView != null) {
+                PlaybackManager playbackManager = PlaybackManager.get(this);
+                if (playbackManager.getPlayer() != null) {
+                    playbackManager.attach(previewPlayerView);
+                }
+            }
+            return;
+        }
+
+        showTvGuide();
+    }
+
     private void showTvGuide() {
         guideLastOkChannelUrl = "";
         showingTvVod = false;
@@ -5080,8 +5103,27 @@ public class MainActivity extends Activity {
             return;
         }
 
-        boolean phoneGuideLayout =
-                isPhoneLayout();
+        boolean phoneGuideLayout = isPhoneLayout();
+        if (startupGuidePending && isTelevisionDevice()) {
+            android.widget.FrameLayout content =
+                    findViewById(android.R.id.content);
+            startupCoverView = new View(this);
+            startupCoverView.setBackgroundColor(NAVY);
+            startupCoverView.setClickable(true);
+            content.addView(startupCoverView,
+                    new android.widget.FrameLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        if (startupGuidePending && isTelevisionDevice()) {
+            boolean launched = launchLastPlayedChannel();
+            startupGuidePending = false;
+            startupPreviewSuppressed = false;
+            if (!launched) {
+                removeStartupCover();
+            }
+        }
+
         if (phoneGuideLayout) {
             setRequestedOrientation(
                     android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
@@ -5101,6 +5143,7 @@ public class MainActivity extends Activity {
             }
         }
 
+        tvGuideScreen = screen;
         screen.removeAllViews();
         screen.setOrientation(LinearLayout.VERTICAL);
 
@@ -5265,17 +5308,6 @@ public class MainActivity extends Activity {
                     LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)));
         }
 
-        if (startupGuidePending) {
-            android.widget.FrameLayout content =
-                    findViewById(android.R.id.content);
-            startupCoverView = new View(this);
-            startupCoverView.setBackgroundColor(NAVY);
-            startupCoverView.setClickable(true);
-            content.addView(startupCoverView,
-                    new android.widget.FrameLayout.LayoutParams(
-                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                            android.view.ViewGroup.LayoutParams.MATCH_PARENT));
-        }
 
         if (epgUrl.trim().isEmpty()) {
             android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
@@ -6072,10 +6104,22 @@ public class MainActivity extends Activity {
             selectedCategoryView.performClick();
         }
 
+        // Preserve the original phone startup order.
         if (startupGuidePending) {
+            android.widget.FrameLayout content =
+                    findViewById(android.R.id.content);
+            startupCoverView = new View(this);
+            startupCoverView.setBackgroundColor(NAVY);
+            startupCoverView.setClickable(true);
+            content.addView(startupCoverView,
+                    new android.widget.FrameLayout.LayoutParams(
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                            android.view.ViewGroup.LayoutParams.MATCH_PARENT));
+
+            boolean launched = launchLastPlayedChannel();
             startupGuidePending = false;
             startupPreviewSuppressed = false;
-            if (!launchLastPlayedChannel()) {
+            if (!launched) {
                 removeStartupCover();
             }
         }
