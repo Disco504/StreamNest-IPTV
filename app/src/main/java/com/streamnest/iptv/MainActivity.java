@@ -3856,10 +3856,6 @@ public class MainActivity extends Activity {
         });
 
         item.setOnClickListener(v -> {
-            if (isTelevisionDevice() && !"TV GUIDE".equals(title)) {
-                releaseGuidePreview();
-            }
-
             if ("SETTINGS".equals(title)) {
                 showSettingsDialog();
             } else if ("SEARCH".equals(title)) {
