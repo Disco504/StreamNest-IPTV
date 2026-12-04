@@ -3957,20 +3957,39 @@ public class MainActivity extends Activity {
         });
         panel.addView(playlists);
 
-        TextView epg = label("XMLTV EPG URL", 16);
+        TextView epg = label("EPG SOURCES", 16);
         setPlaylistFocusStyle(epg);
         epg.setFocusable(true);
         epg.setOnClickListener(v -> {
             dialog.dismiss();
-            showEpgDialog();
+            showEpgSourcesDialog();
         });
         panel.addView(epg);
+
+        TextView updatePlaylist = label("UPDATE PLAYLIST", 16);
+        setPlaylistFocusStyle(updatePlaylist);
+        updatePlaylist.setFocusable(true);
+        updatePlaylist.setOnClickListener(v -> {
+            dialog.dismiss();
+            updateActivePlaylist();
+        });
+        panel.addView(updatePlaylist);
+
+        TextView updateEpg = label("UPDATE EPG", 16);
+        setPlaylistFocusStyle(updateEpg);
+        updateEpg.setFocusable(true);
+        updateEpg.setOnClickListener(v -> {
+            dialog.dismiss();
+            updateEpg();
+        });
+        panel.addView(updateEpg);
 
         TextView done = label("DONE", 16);
         done.setGravity(Gravity.CENTER);
         done.setBackgroundColor(BLUE);
         done.setFocusable(true);
         done.setOnClickListener(v -> dialog.dismiss());
+
         LinearLayout.LayoutParams doneParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
         doneParams.topMargin = dp(12);
@@ -3980,6 +3999,7 @@ public class MainActivity extends Activity {
         dialog.setCancelable(true);
         dialog.setCanceledOnTouchOutside(false);
         dialog.show();
+
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawableResource(
                     android.R.color.transparent);
@@ -4012,43 +4032,63 @@ public class MainActivity extends Activity {
         panel.addView(row);
     }
 
-    private void showEpgDialog() {
-        EditText input = new EditText(this);
-        input.setSingleLine(true);
-        input.setHint("Enter XMLTV EPG URL");
-        input.setTextColor(WHITE);
-        input.setHintTextColor(MUTED);
-        input.setPadding(dp(12), dp(10), dp(12), dp(10));
-        GradientDrawable inputBg = new GradientDrawable();
-        inputBg.setColor(PANEL);
-        inputBg.setCornerRadius(dp(8));
-        inputBg.setStroke(dp(1), BLUE);
-        input.setBackground(inputBg);
-        input.setInputType(InputType.TYPE_CLASS_TEXT
-                | InputType.TYPE_TEXT_VARIATION_URI);
-        input.setText(getPreferences(MODE_PRIVATE)
-                .getString("epg_url", ""));
+    private JSONArray loadEpgSources() {
+        android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
+        String saved = prefs.getString(playlistPreferenceKey("epg_sources"), "");
+        JSONArray sources = new JSONArray();
+
+        if (saved != null && !saved.trim().isEmpty()) {
+            try {
+                sources = new JSONArray(saved);
+            } catch (Exception e) {
+                sources = new JSONArray();
+            }
+        }
+
+        // Migrate the previous single global XMLTV URL into this playlist.
+        if (sources.length() == 0) {
+            String legacyUrl = prefs.getString("epg_url", "").trim();
+            if (legacyUrl.startsWith("http://")
+                    || legacyUrl.startsWith("https://")) {
+                JSONObject source = new JSONObject();
+                try {
+                    source.put("name", "EPG Source 1");
+                    source.put("url", legacyUrl);
+                    sources.put(source);
+                    saveEpgSources(sources);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return sources;
+    }
+
+    private void saveEpgSources(JSONArray sources) {
+        getPreferences(MODE_PRIVATE).edit()
+                .putString(playlistPreferenceKey("epg_sources"),
+                        sources.toString())
+                .apply();
+    }
+
+    private void showEpgSourcesDialog() {
+        JSONArray sources = loadEpgSources();
+        String[] labels = new String[sources.length()];
+
+        for (int i = 0; i < sources.length(); i++) {
+            JSONObject source = sources.optJSONObject(i);
+            String name = source == null ? "EPG Source " + (i + 1)
+                    : source.optString("name", "EPG Source " + (i + 1));
+            String url = source == null ? "" : source.optString("url", "");
+            labels[i] = name + "\\n" + url;
+        }
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("TV Guide (XMLTV)")
-                .setMessage("Enter the separate EPG/XMLTV URL from your provider.")
-                .setView(input)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Save", (d, which) -> {
-                    String url = input.getText().toString().trim();
-                    if (!url.isEmpty()
-                            && !url.startsWith("http://")
-                            && !url.startsWith("https://")) {
-                        Toast.makeText(this, "Enter a valid URL",
-                                Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    getPreferences(MODE_PRIVATE).edit()
-                            .putString("epg_url", url)
-                            .apply();
-                    Toast.makeText(this, "EPG URL saved",
-                            Toast.LENGTH_SHORT).show();
-                })
+                .setTitle("EPG SOURCES")
+                .setItems(labels, (d, which) ->
+                        showEpgSourceEditor(sources, which))
+                .setPositiveButton("ADD SOURCE",
+                        (d, which) -> showEpgSourceEditor(sources, -1))
+                .setNegativeButton("DONE", null)
                 .create();
 
         dialog.setOnShowListener(v -> {
@@ -4061,10 +4101,112 @@ public class MainActivity extends Activity {
             }
             dialog.getButton(-1).setTextColor(WHITE);
             dialog.getButton(-2).setTextColor(WHITE);
-            int messageId = getResources().getIdentifier(
-                    "message", "id", "android");
-            TextView message = dialog.findViewById(messageId);
-            if (message != null) message.setTextColor(MUTED);
+        });
+        dialog.show();
+    }
+
+    private void showEpgSourceEditor(JSONArray currentSources, int editIndex) {
+        JSONArray sources = currentSources == null
+                ? loadEpgSources() : currentSources;
+
+        JSONObject existing = editIndex >= 0
+                ? sources.optJSONObject(editIndex) : null;
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(18), dp(8), dp(18), dp(8));
+
+        EditText nameInput = new EditText(this);
+        nameInput.setSingleLine(true);
+        nameInput.setHint("Source name");
+        nameInput.setTextColor(WHITE);
+        nameInput.setHintTextColor(MUTED);
+        nameInput.setInputType(InputType.TYPE_CLASS_TEXT);
+        nameInput.setText(existing == null ? "" :
+                existing.optString("name", ""));
+        content.addView(nameInput);
+
+        EditText urlInput = new EditText(this);
+        urlInput.setSingleLine(true);
+        urlInput.setHint("XMLTV URL");
+        urlInput.setTextColor(WHITE);
+        urlInput.setHintTextColor(MUTED);
+        urlInput.setInputType(InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_VARIATION_URI);
+        urlInput.setText(existing == null ? "" :
+                existing.optString("url", ""));
+        content.addView(urlInput);
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(editIndex >= 0 ? "EDIT EPG SOURCE" : "ADD EPG SOURCE")
+                .setView(content)
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("SAVE", (d, which) -> {
+                    String name = nameInput.getText().toString().trim();
+                    String url = urlInput.getText().toString().trim();
+
+                    if (!url.startsWith("http://")
+                            && !url.startsWith("https://")) {
+                        Toast.makeText(this, "Enter a valid HTTP or HTTPS URL",
+                                Toast.LENGTH_LONG).show();
+                        return;
+                    }
+
+                    if (name.isEmpty()) {
+                        name = "EPG Source " + (editIndex >= 0
+                                ? editIndex + 1 : sources.length() + 1);
+                    }
+
+                    JSONObject source = new JSONObject();
+                    try {
+                        source.put("name", name);
+                        source.put("url", url);
+
+                        if (editIndex >= 0 && editIndex < sources.length()) {
+                            sources.put(editIndex, source);
+                        } else {
+                            sources.put(source);
+                        }
+
+                        saveEpgSources(sources);
+                        Toast.makeText(this, "EPG source saved",
+                                Toast.LENGTH_SHORT).show();
+                        showEpgSourcesDialog();
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Could not save EPG source",
+                                Toast.LENGTH_LONG).show();
+                    }
+                });
+
+        if (editIndex >= 0) {
+            builder.setNeutralButton("DELETE", (d, which) -> {
+                JSONArray updated = new JSONArray();
+                for (int i = 0; i < sources.length(); i++) {
+                    if (i != editIndex) {
+                        updated.put(sources.opt(i));
+                    }
+                }
+                saveEpgSources(updated);
+                Toast.makeText(this, "EPG source deleted",
+                        Toast.LENGTH_SHORT).show();
+                showEpgSourcesDialog();
+            });
+        }
+
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(v -> {
+            GradientDrawable background = new GradientDrawable();
+            background.setColor(NAVY);
+            background.setCornerRadius(dp(12));
+            background.setStroke(dp(2), BLUE);
+            if (dialog.getWindow() != null) {
+                dialog.getWindow().setBackgroundDrawable(background);
+            }
+            dialog.getButton(-1).setTextColor(WHITE);
+            dialog.getButton(-2).setTextColor(WHITE);
+            if (editIndex >= 0) {
+                dialog.getButton(-3).setTextColor(WHITE);
+            }
         });
         dialog.show();
     }
@@ -4533,7 +4675,13 @@ public class MainActivity extends Activity {
     private void loadXtreamChannels(
             String base, String username, String password,
             boolean launchAfterLoad) {
-        if (launchAfterLoad || channels.isEmpty()) {
+        loadXtreamChannels(base, username, password, launchAfterLoad, false);
+    }
+
+    private void loadXtreamChannels(
+            String base, String username, String password,
+            boolean launchAfterLoad, boolean refreshExisting) {
+        if (launchAfterLoad || channels.isEmpty() || refreshExisting) {
             Toast.makeText(this, "Connecting to provider...",
                     Toast.LENGTH_SHORT).show();
         }
@@ -4643,7 +4791,7 @@ public class MainActivity extends Activity {
 
             final String error = failure;
             runOnUiThread(() -> {
-                boolean keepExisting = !launchAfterLoad && !channels.isEmpty();
+                boolean keepExisting = !refreshExisting && !launchAfterLoad && !channels.isEmpty();
 
                 if (error != null) {
                     if (!keepExisting) {
@@ -4660,9 +4808,14 @@ public class MainActivity extends Activity {
                 } else if (!keepExisting) {
                     channels = loaded;
                     selectedCategory = "All Channels";
-                    if (launchAfterLoad) showTvGuide();
+                    if (launchAfterLoad) {
+                        showTvGuide();
+                    } else if (refreshExisting && showingTvGuide) {
+                        refreshGuideChannels();
+                    }
                     Toast.makeText(this,
-                            "Loaded " + channels.size() + " live channels",
+                            (refreshExisting ? "Updated " : "Loaded ")
+                                    + channels.size() + " live channels",
                             Toast.LENGTH_LONG).show();
                 }
             });
@@ -4740,6 +4893,11 @@ public class MainActivity extends Activity {
     }
 
     private void loadPlaylist(String playlistUrl, boolean launchAfterLoad) {
+        loadPlaylist(playlistUrl, launchAfterLoad, false);
+    }
+
+    private void loadPlaylist(
+            String playlistUrl, boolean launchAfterLoad, boolean refreshExisting) {
         new Thread(() -> {
             ArrayList<Channel> loaded = new ArrayList<>();
             HttpURLConnection connection = null;
@@ -4797,10 +4955,11 @@ public class MainActivity extends Activity {
                         selectedCategory = "All Channels";
                         if (launchAfterLoad) {
                             showTvGuide();
-
+                        } else if (refreshExisting && showingTvGuide) {
+                            refreshGuideChannels();
                         }
                         Toast.makeText(this,
-                                "Loaded " + channels.size() + " channels",
+                                (refreshExisting ? "Updated " : "Loaded ") + channels.size() + " channels",
                                 Toast.LENGTH_SHORT).show();
                     }
                 });
@@ -5142,7 +5301,7 @@ public class MainActivity extends Activity {
         guideLastOkChannelUrl = "";
         showingTvVod = false;
         showingTvGuide = true;
-        String epgUrl = getPreferences(MODE_PRIVATE).getString("epg_url", "");
+        JSONArray epgSources = loadEpgSources();
         if (channels.isEmpty()) {
             startupGuidePending = false;
             startupPreviewSuppressed = false;
@@ -5357,7 +5516,7 @@ public class MainActivity extends Activity {
         }
 
 
-        if (epgUrl.trim().isEmpty()) {
+        if (epgSources.length() == 0) {
             android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
             String connectionType = prefs.getString("last_connection", "");
             if ("xtream".equals(connectionType)) {
@@ -5415,93 +5574,172 @@ public class MainActivity extends Activity {
                 renderGuidePrograms(new ArrayList<>(), channelMap, status, categoryList, results);
             }
         } else {
-        Thread worker = new Thread(() -> {
-            HttpURLConnection connection = null;
-            try {
-                URL url = new URL(epgUrl.trim());
-                connection = (HttpURLConnection) url.openConnection();
-                connection.setConnectTimeout(15000);
-                connection.setReadTimeout(20000);
-                connection.setRequestProperty("User-Agent", "StreamNestIPTV/1.0");
-                connection.setRequestProperty("Accept-Encoding", "gzip");
+            Thread worker = new Thread(() -> {
+                ArrayList<EpgProgram> merged = new ArrayList<>();
 
-                ArrayList<EpgProgram> programs = new ArrayList<>();
-                InputStream rawInput = connection.getInputStream();
-                String contentEncoding = connection.getContentEncoding();
-                boolean gzip = (contentEncoding != null
-                        && contentEncoding.toLowerCase(Locale.US).contains("gzip"))
-                        || url.getPath().toLowerCase(Locale.US).endsWith(".gz");
-                try (InputStream input = gzip
-                        ? new GZIPInputStream(rawInput) : rawInput) {
-                    XmlPullParser parser = Xml.newPullParser();
-                    parser.setInput(input, "UTF-8");
+                for (int sourceIndex = 0;
+                     sourceIndex < epgSources.length(); sourceIndex++) {
+                    JSONObject source = epgSources.optJSONObject(sourceIndex);
+                    if (source == null) continue;
 
-                    String currentChannel = null;
-                    String currentTitle = null;
-                    String currentDescription = null;
-                    long currentStart = 0;
-                    long currentStop = 0;
-                    int event = parser.getEventType();
+                    String sourceUrl = source.optString("url", "").trim();
+                    if (sourceUrl.isEmpty()) continue;
 
-                    while (event != XmlPullParser.END_DOCUMENT
-                            && programs.size() < 100000) {
-                        if (event == XmlPullParser.START_TAG
-                                && "programme".equals(parser.getName())) {
-                            currentChannel = parser.getAttributeValue(null, "channel");
-                            currentTitle = null;
-                            currentDescription = null;
-                            currentStart = parseXmltvTime(
-                                    parser.getAttributeValue(null, "start"));
-                            currentStop = parseXmltvTime(
-                                    parser.getAttributeValue(null, "stop"));
-                        } else if (event == XmlPullParser.START_TAG
-                                && "title".equals(parser.getName())
-                                && currentChannel != null) {
-                            currentTitle = parser.nextText();
-                        } else if (event == XmlPullParser.START_TAG
-                                && "desc".equals(parser.getName())
-                                && currentChannel != null) {
-                            currentDescription = parser.nextText();
-                        } else if (event == XmlPullParser.END_TAG
-                                && "programme".equals(parser.getName())) {
-                            if (currentChannel != null && currentTitle != null
-                                    && currentStart > 0 && currentStop > currentStart) {
-                                programs.add(new EpgProgram(currentChannel,
-                                        currentTitle.trim(), currentDescription,
-                                        currentStart, currentStop));
-                            }
-                            currentChannel = null;
-                            currentTitle = null;
-                            currentDescription = null;
-                        }
-                        event = parser.next();
+                    try {
+                        merged.addAll(loadXmltvPrograms(sourceUrl));
+                        android.util.Log.i("StreamNest",
+                                "Loaded EPG source: "
+                                        + source.optString("name", "EPG source"));
+                    } catch (Exception e) {
+                        android.util.Log.w("StreamNest",
+                                "EPG source failed: "
+                                        + source.optString("name", sourceUrl), e);
                     }
                 }
 
-                final ArrayList<EpgProgram> loaded = programs;
+                final ArrayList<EpgProgram> loaded = merged;
                 runOnUiThread(() -> {
                     guidePrograms = loaded;
-                        updateGuidePreviewProgramInfo(guidePreviewChannel);
-                    renderGuidePrograms(loaded, channelMap, status, categoryList, results);
-                });
-            } catch (Exception e) {
-                final String message = e.getMessage() == null
-                        ? e.getClass().getSimpleName() : e.getMessage();
-                android.util.Log.e("StreamNest", "Could not load the EPG: " + message);
-                runOnUiThread(() -> {
+                    updateGuidePreviewProgramInfo(guidePreviewChannel);
+                    renderGuidePrograms(
+                            loaded, channelMap, status, categoryList, results);
                     startupGuidePending = false;
                     startupPreviewSuppressed = false;
                     removeStartupCover();
-                    status.setText("Could not load EPG: " + message);
+
+                    if (loaded.isEmpty()) {
+                        status.setText(
+                                "No programmes loaded. Check your EPG sources.");
+                    }
                 });
-            } finally {
-                if (connection != null) {
-                    connection.disconnect();
+            });
+            worker.start();
+        }
+    }
+
+
+    private ArrayList<EpgProgram> loadXmltvPrograms(String epgUrl)
+            throws Exception {
+        ArrayList<EpgProgram> programs = new ArrayList<>();
+        HttpURLConnection connection = null;
+
+        try {
+            URL url = new URL(epgUrl);
+            connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(20000);
+            connection.setRequestProperty("User-Agent", "StreamNestIPTV/1.0");
+            connection.setRequestProperty("Accept-Encoding", "gzip");
+
+            InputStream rawInput = connection.getInputStream();
+            String contentEncoding = connection.getContentEncoding();
+            boolean gzip = (contentEncoding != null
+                    && contentEncoding.toLowerCase(Locale.US).contains("gzip"))
+                    || url.getPath().toLowerCase(Locale.US).endsWith(".gz");
+
+            try (InputStream input = gzip
+                    ? new GZIPInputStream(rawInput) : rawInput) {
+                XmlPullParser parser = Xml.newPullParser();
+                parser.setInput(input, "UTF-8");
+
+                String currentChannel = null;
+                String currentTitle = null;
+                String currentDescription = null;
+                long currentStart = 0;
+                long currentStop = 0;
+                int event = parser.getEventType();
+
+                while (event != XmlPullParser.END_DOCUMENT
+                        && programs.size() < 100000) {
+                    if (event == XmlPullParser.START_TAG
+                            && "programme".equals(parser.getName())) {
+                        currentChannel = parser.getAttributeValue(null, "channel");
+                        currentTitle = null;
+                        currentDescription = null;
+                        currentStart = parseXmltvTime(
+                                parser.getAttributeValue(null, "start"));
+                        currentStop = parseXmltvTime(
+                                parser.getAttributeValue(null, "stop"));
+                    } else if (event == XmlPullParser.START_TAG
+                            && "title".equals(parser.getName())
+                            && currentChannel != null) {
+                        currentTitle = parser.nextText();
+                    } else if (event == XmlPullParser.START_TAG
+                            && "desc".equals(parser.getName())
+                            && currentChannel != null) {
+                        currentDescription = parser.nextText();
+                    } else if (event == XmlPullParser.END_TAG
+                            && "programme".equals(parser.getName())) {
+                        if (currentChannel != null && currentTitle != null
+                                && currentStart > 0 && currentStop > currentStart) {
+                            programs.add(new EpgProgram(
+                                    currentChannel, currentTitle.trim(),
+                                    currentDescription, currentStart, currentStop));
+                        }
+                        currentChannel = null;
+                        currentTitle = null;
+                        currentDescription = null;
+                    }
+                    event = parser.next();
                 }
             }
-        });
-        worker.start();
+            return programs;
+        } finally {
+            if (connection != null) connection.disconnect();
         }
+    }
+
+    private void updateActivePlaylist() {
+        PlaylistProfile active = null;
+        for (PlaylistProfile profile : savedPlaylists) {
+            if (profile.id.equals(activePlaylistId)) {
+                active = profile;
+                break;
+            }
+        }
+
+        if (active == null) {
+            Toast.makeText(this, "No active playlist selected.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        Toast.makeText(this, "Updating playlist...",
+                Toast.LENGTH_SHORT).show();
+
+        if ("xtream".equalsIgnoreCase(active.type)) {
+            String base = active.server == null ? "" : active.server.trim();
+            while (base.endsWith("/")) {
+                base = base.substring(0, base.length() - 1);
+            }
+            loadXtreamChannels(base, active.username, active.password,
+                    false, true);
+        } else if (active.url != null && !active.url.trim().isEmpty()) {
+            loadPlaylist(active.url.trim(), false, true);
+        } else {
+            Toast.makeText(this, "The active playlist URL is missing.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void refreshGuideChannels() {
+        if (showingTvGuide) {
+            showTvGuide();
+        }
+    }
+
+    private void updateEpg() {
+        if (channels.isEmpty()) {
+            Toast.makeText(this, "Load a playlist before updating the EPG.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        Toast.makeText(this, "Updating EPG sources...",
+                Toast.LENGTH_SHORT).show();
+
+        // Open or refresh the Guide to load the saved EPG sources.
+        showTvGuide();
     }
 
     private ArrayList<EpgProgram> loadXtreamChannelEpg(
