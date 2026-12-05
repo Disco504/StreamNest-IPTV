@@ -1483,6 +1483,7 @@ public class MainActivity extends Activity {
                     return;
                 }
 
+                applySavedPosterOrder(loaded, true, categoryId);
                 tvVodLoadedMovies = loaded;
                 tvVodMovieStatus.setText(loaded.size() + " movies");
                 tvVodMovieScroll.post(() -> {
@@ -1524,6 +1525,15 @@ public class MainActivity extends Activity {
             }
 
             LinearLayout card = createMoviePosterCard(movie);
+            if (isTelevisionDevice()) {
+                String posterKey = posterStableKey(movie, true);
+                card.setTag(posterKey);
+                card.setOnLongClickListener(v -> {
+                    showPosterMoveMenu(movie, tvVodLoadedMovies, true,
+                            tvVodSelectedCategoryId);
+                    return true;
+                });
+            }
             LinearLayout.LayoutParams cardParams =
                     new LinearLayout.LayoutParams(
                             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -2759,6 +2769,7 @@ public class MainActivity extends Activity {
 
                 int width = getResources().getConfiguration().screenWidthDp;
                 tvSeriesGridColumns = Math.max(3, Math.min(7, width / 170));
+                applySavedPosterOrder(loaded, false, categoryId);
                 tvSeriesLoadedShows = loaded;
                 appendTvSeriesShowBatch();
                 focusFirstTvSeriesPoster();
@@ -2800,6 +2811,15 @@ public class MainActivity extends Activity {
                             "xtream_username", ""),
                     getPreferences(MODE_PRIVATE).getString(
                             "xtream_password", ""));
+            if (isTelevisionDevice()) {
+                String posterKey = posterStableKey(series, false);
+                card.setTag(posterKey);
+                card.setOnLongClickListener(v -> {
+                    showPosterMoveMenu(series, tvSeriesLoadedShows, false,
+                            tvSeriesSelectedCategoryId);
+                    return true;
+                });
+            }
 
             LinearLayout.LayoutParams cardParams =
                     new LinearLayout.LayoutParams(
@@ -5927,9 +5947,221 @@ public class MainActivity extends Activity {
         getPreferences(MODE_PRIVATE).edit().putString(playlistPreferenceKey(key), order.toString()).apply();
     }
 
+    private String posterStableKey(Channel poster, boolean movies) {
+        if (movies && poster.vodId != null && !poster.vodId.isEmpty()) {
+            return "movie:" + poster.vodId;
+        }
+        return (movies ? "movie:" : "series:")
+                + (poster.url == null ? "" : poster.url);
+    }
+
+    private String posterOrderPreferenceKey(boolean movies, String categoryId) {
+        return playlistPreferenceKey(
+                (movies ? "movie_poster_order_" : "series_poster_order_")
+                        + categoryId);
+    }
+
+    private void applySavedPosterOrder(ArrayList<Channel> posters,
+            boolean movies, String categoryId) {
+        try {
+            JSONArray saved = new JSONArray(getPreferences(MODE_PRIVATE)
+                    .getString(posterOrderPreferenceKey(movies, categoryId), "[]"));
+            ArrayList<Channel> ordered = new ArrayList<>();
+            for (int i = 0; i < saved.length(); i++) {
+                String key = saved.optString(i, "");
+                for (Channel poster : posters) {
+                    if (key.equals(posterStableKey(poster, movies))
+                            && !ordered.contains(poster)) {
+                        ordered.add(poster);
+                        break;
+                    }
+                }
+            }
+            for (Channel poster : posters) {
+                if (!ordered.contains(poster)) ordered.add(poster);
+            }
+            posters.clear();
+            posters.addAll(ordered);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void savePosterOrder(ArrayList<Channel> posters,
+            boolean movies, String categoryId) {
+        JSONArray order = new JSONArray();
+        for (Channel poster : posters) {
+            order.put(posterStableKey(poster, movies));
+        }
+        getPreferences(MODE_PRIVATE).edit()
+                .putString(posterOrderPreferenceKey(movies, categoryId),
+                        order.toString())
+                .apply();
+    }
+
+    private void rebuildTvVodPosterGrid(String focusKey, int scrollY) {
+        tvVodMovieGrid.removeAllViews();
+        tvVodNextMovieIndex = 0;
+        tvVodGridColumn = 0;
+        tvVodCurrentGridRow = null;
+        tvVodAppendingMovies = false;
+        appendTvVodMovieBatch();
+        restoreTvVodPosterFocus(focusKey, scrollY);
+    }
+
+    private void restoreTvVodPosterFocus(String focusKey, int scrollY) {
+        if (tvVodMovieGrid == null || tvVodMovieScroll == null) return;
+        View card = tvVodMovieGrid.findViewWithTag(focusKey);
+        if (card == null && tvVodNextMovieIndex < tvVodLoadedMovies.size()) {
+            tvVodMovieScroll.post(() -> {
+                if (!tvVodAppendingMovies) appendTvVodMovieBatch();
+                restoreTvVodPosterFocus(focusKey, scrollY);
+            });
+            return;
+        }
+        tvVodMovieScroll.post(() -> {
+            tvVodMovieScroll.scrollTo(0, scrollY);
+            if (card != null) card.requestFocus();
+        });
+    }
+
+    private void rebuildTvSeriesPosterGrid(String focusKey, int scrollY) {
+        tvSeriesGrid.removeAllViews();
+        tvSeriesNextShowIndex = 0;
+        tvSeriesGridColumn = 0;
+        tvSeriesCurrentGridRow = null;
+        tvSeriesAppendingShows = false;
+        appendTvSeriesShowBatch();
+        restoreTvSeriesPosterFocus(focusKey, scrollY);
+    }
+
+    private void restoreTvSeriesPosterFocus(String focusKey, int scrollY) {
+        if (tvSeriesGrid == null || tvSeriesGridScroll == null) return;
+        View card = tvSeriesGrid.findViewWithTag(focusKey);
+        if (card == null && tvSeriesNextShowIndex < tvSeriesLoadedShows.size()) {
+            tvSeriesGridScroll.post(() -> {
+                if (!tvSeriesAppendingShows) appendTvSeriesShowBatch();
+                restoreTvSeriesPosterFocus(focusKey, scrollY);
+            });
+            return;
+        }
+        tvSeriesGridScroll.post(() -> {
+            tvSeriesGridScroll.scrollTo(0, scrollY);
+            if (card != null) card.requestFocus();
+        });
+    }
+
+    private void showPosterMoveMenu(Channel poster, ArrayList<Channel> posters,
+            boolean movies, String categoryId) {
+        if (poster == null || posters == null || posters.isEmpty()) return;
+
+        final String focusKey = posterStableKey(poster, movies);
+        final int savedScrollY = movies
+                ? tvVodMovieScroll.getScrollY()
+                : tvSeriesGridScroll.getScrollY();
+
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12), dp(10), dp(12), dp(10));
+        panel.setBackgroundColor(PANEL);
+
+        TextView heading = label(movies ? "MOVIE ORDER" : "SERIES ORDER", 15);
+        heading.setGravity(android.view.Gravity.CENTER);
+        heading.setTextColor(Color.WHITE);
+        heading.setPadding(0, dp(4), 0, dp(10));
+        panel.addView(heading);
+
+        String[] actions = {"↑", "↓", "⇧", "⇩", "A–Z"};
+        String[] descriptions = {
+                "Move Up", "Move Down", "Move to Top",
+                "Move to Bottom", "Sort A to Z"
+        };
+
+        for (int a = 0; a < actions.length; a++) {
+            final int action = a;
+            TextView button = label(actions[a], action == 4 ? 19 : 29);
+            button.setTextColor(Color.WHITE);
+            button.setGravity(android.view.Gravity.CENTER);
+            button.setFocusable(true);
+            button.setClickable(true);
+            button.setContentDescription(descriptions[a]);
+            button.setPadding(dp(12), dp(5), dp(12), dp(5));
+
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
+            bp.setMargins(0, dp(3), 0, dp(3));
+            panel.addView(button, bp);
+
+            button.setOnFocusChangeListener((v, focused) -> {
+                android.graphics.drawable.GradientDrawable shape =
+                        new android.graphics.drawable.GradientDrawable();
+                shape.setColor(focused ? BLUE : 0xFF26364F);
+                shape.setCornerRadius(dp(5));
+                shape.setStroke(dp(1),
+                        focused ? Color.WHITE : 0xFF667788);
+                v.setBackground(shape);
+            });
+
+            button.setOnClickListener(v -> {
+                int current = posters.indexOf(poster);
+                if (current < 0) return;
+
+                if (action == 4) {
+                    posters.sort((left, right) -> {
+                        String leftName = left.name == null ? "" : left.name;
+                        String rightName = right.name == null ? "" : right.name;
+                        return leftName.compareToIgnoreCase(rightName);
+                    });
+                } else {
+                    int target = current;
+                    if (action == 0) target--;
+                    if (action == 1) target++;
+                    if (action == 2) target = 0;
+                    if (action == 3) target = posters.size() - 1;
+
+                    if (target >= 0 && target < posters.size()
+                            && target != current) {
+                        posters.remove(current);
+                        posters.add(target, poster);
+                    }
+                }
+
+                savePosterOrder(posters, movies, categoryId);
+                if (movies) {
+                    rebuildTvVodPosterGrid(focusKey, savedScrollY);
+                } else {
+                    rebuildTvSeriesPosterGrid(focusKey, savedScrollY);
+                }
+                button.requestFocus();
+            });
+        }
+
+        dialog.setContentView(panel);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnDismissListener(d -> {
+            if (movies) {
+                restoreTvVodPosterFocus(focusKey, savedScrollY);
+            } else {
+                restoreTvSeriesPosterFocus(focusKey, savedScrollY);
+            }
+        });
+
+        dialog.show();
+        android.view.Window window = dialog.getWindow();
+        if (window != null) {
+            window.setBackgroundDrawableResource(
+                    android.R.color.transparent);
+            window.setLayout(
+                    (int) (230 * getResources().getDisplayMetrics().density), -2);
+        }
+        panel.getChildAt(1).requestFocus();
+    }
+
     private void showCategoryMoveMenu(TextView item, LinearLayout list, ScrollView scroll, String key, int fixedCount) {
         int from = list.indexOfChild(item);
         if (from < fixedCount) return;
+        final int savedScrollY = scroll.getScrollY();
         android.app.Dialog dialog = new android.app.Dialog(this);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -5976,7 +6208,7 @@ public class MainActivity extends Activity {
                     saveCategoryOrder(list, key, fixedCount);
                 }
                 scroll.post(() -> {
-                    scroll.smoothScrollTo(0, item.getTop());
+                    scroll.scrollTo(0, savedScrollY);
                     button.requestFocus();
                 });
             });
@@ -5984,6 +6216,7 @@ public class MainActivity extends Activity {
         dialog.setContentView(panel);
         dialog.setCancelable(true);
         dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnDismissListener(d -> item.requestFocus());
         android.view.Window window = dialog.getWindow();
         if (window != null) {
             window.setBackgroundDrawableResource(android.R.color.transparent);
@@ -7030,13 +7263,13 @@ if (categoryPrograms == null) {
         for (View cell : guideChannelNameCells) {
             if (cell.getTag() instanceof Channel
                     && targetUrl.equals(guideChannelOrderKey((Channel) cell.getTag()))) {
+                final int restoreY = guidePendingMoveScrollY >= 0
+                        ? guidePendingMoveScrollY : rowScroll.getScrollY();
                 guidePendingMoveChannelKey = "";
                 guidePendingMoveScrollY = -1;
                 rowScroll.post(() -> {
                     if (generation != guideRenderGeneration) return;
-                    int targetY = cell.getTop() + cell.getHeight() / 2
-                            - rowScroll.getHeight() / 2;
-                    rowScroll.scrollTo(0, Math.max(0, targetY));
+                    rowScroll.scrollTo(0, restoreY);
                     cell.requestFocus();
                 });
                 return;
