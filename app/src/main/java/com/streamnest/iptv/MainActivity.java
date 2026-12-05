@@ -547,6 +547,170 @@ public class MainActivity extends Activity {
         }
     }
 
+    private View findGuideFocusableNearX(View root, float targetX) {
+        if (root == null || root.getVisibility() != View.VISIBLE) return null;
+
+        View best = root.isFocusable() ? root : null;
+        float bestDistance = Float.MAX_VALUE;
+
+        if (best != null) {
+            int[] location = new int[2];
+            best.getLocationOnScreen(location);
+            bestDistance = Math.abs(
+                    location[0] + best.getWidth() / 2f - targetX);
+        }
+
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View candidate = findGuideFocusableNearX(
+                        group.getChildAt(i), targetX);
+                if (candidate == null) continue;
+
+                int[] location = new int[2];
+                candidate.getLocationOnScreen(location);
+                float distance = Math.abs(
+                        location[0] + candidate.getWidth() / 2f - targetX);
+
+                if (distance < bestDistance) {
+                    best = candidate;
+                    bestDistance = distance;
+                }
+            }
+        }
+        return best;
+    }
+
+    private boolean moveGuideVerticalFocus(View focused, int key) {
+        if (focused == null || guideChannelNameCells.isEmpty()) return false;
+
+        int direction = key == android.view.KeyEvent.KEYCODE_DPAD_UP ? -1 : 1;
+
+        int channelIndex = guideChannelNameCells.indexOf(focused);
+        if (channelIndex >= 0) {
+            int count = guideChannelNameCells.size();
+            int targetIndex = (channelIndex + direction + count) % count;
+            View target = guideChannelNameCells.get(targetIndex);
+            target.requestFocus();
+            target.post(() -> target.requestRectangleOnScreen(
+                    new android.graphics.Rect(0, 0,
+                            target.getWidth(), target.getHeight()), true));
+            return true;
+        }
+
+        // Find the program row containing the focused brick.
+        View row = focused;
+        LinearLayout grid = null;
+
+        while (row != null && row.getParent() != null) {
+            android.view.ViewParent parent = row.getParent();
+
+            if (parent instanceof LinearLayout) {
+                LinearLayout possibleGrid = (LinearLayout) parent;
+                android.view.ViewParent frameParent = possibleGrid.getParent();
+
+                if (frameParent instanceof android.widget.FrameLayout
+                        && ((android.widget.FrameLayout) frameParent).getParent()
+                        instanceof android.widget.HorizontalScrollView) {
+                    grid = possibleGrid;
+                    break;
+                }
+            }
+
+            row = parent instanceof View ? (View) parent : null;
+        }
+
+        if (grid == null || row == null || grid.getChildCount() == 0) {
+            return false;
+        }
+
+        int rowIndex = grid.indexOfChild(row);
+        int count = grid.getChildCount();
+
+        if (rowIndex < 0 || count != guideChannelNameCells.size()) {
+            return false;
+        }
+
+        int targetIndex = (rowIndex + direction + count) % count;
+        View targetRow = grid.getChildAt(targetIndex);
+
+        int[] location = new int[2];
+        focused.getLocationOnScreen(location);
+        float targetX = location[0] + focused.getWidth() / 2f;
+
+        View target = findGuideFocusableNearX(targetRow, targetX);
+        if (target == null) return false;
+
+        target.requestFocus();
+        target.post(() -> target.requestRectangleOnScreen(
+                new android.graphics.Rect(0, 0,
+                        target.getWidth(), target.getHeight()), true));
+        return true;
+    }
+
+    private boolean moveTvPosterHorizontally(View focused, int direction) {
+        if (focused == null || !(focused.getTag() instanceof String)) return false;
+
+        boolean movies = showingTvVod;
+        boolean series = showingTvSeries;
+        if (!movies && !series) return false;
+
+        LinearLayout grid = movies ? tvVodMovieGrid : tvSeriesGrid;
+        LinearLayout row = focused.getParent() instanceof LinearLayout
+                ? (LinearLayout) focused.getParent() : null;
+
+        if (grid == null || row == null || row.getParent() != grid) return false;
+
+        if (movies) {
+            if ((tvVodCategoryScroll != null
+                    && tvVodCategoryScroll.getVisibility() == View.VISIBLE)
+                    || (tvVodMainMenuScroll != null
+                    && tvVodMainMenuScroll.getVisibility() == View.VISIBLE)) {
+                return false;
+            }
+        } else {
+            if ((tvSeriesCategoryScroll != null
+                    && tvSeriesCategoryScroll.getVisibility() == View.VISIBLE)
+                    || (tvSeriesMainMenuScroll != null
+                    && tvSeriesMainMenuScroll.getVisibility() == View.VISIBLE)) {
+                return false;
+            }
+        }
+
+        ArrayList<Channel> posters = movies
+                ? tvVodLoadedMovies : tvSeriesLoadedShows;
+        String categoryId = movies
+                ? tvVodSelectedCategoryId : tvSeriesSelectedCategoryId;
+        String focusKey = (String) focused.getTag();
+
+        int current = -1;
+        for (int i = 0; i < posters.size(); i++) {
+            if (focusKey.equals(posterStableKey(posters.get(i), movies))) {
+                current = i;
+                break;
+            }
+        }
+
+        int target = current + direction;
+        if (current < 0 || target < 0 || target >= posters.size()) return true;
+
+        int scrollY = movies
+                ? tvVodMovieScroll.getScrollY()
+                : tvSeriesGridScroll.getScrollY();
+
+        Channel poster = posters.remove(current);
+        posters.add(target, poster);
+
+        savePosterOrder(posters, movies, categoryId);
+
+        if (movies) {
+            rebuildTvVodPosterGrid(focusKey, scrollY);
+        } else {
+            rebuildTvSeriesPosterGrid(focusKey, scrollY);
+        }
+        return true;
+    }
+
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
         if (event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK) {
@@ -565,57 +729,30 @@ public class MainActivity extends Activity {
             int key = event.getKeyCode();
             View focused = getCurrentFocus();
 
-        // Keep TV Guide focus from moving above its first visible row.
-        if (key == android.view.KeyEvent.KEYCODE_DPAD_UP
+        if ((key == android.view.KeyEvent.KEYCODE_DPAD_UP
+                || key == android.view.KeyEvent.KEYCODE_DPAD_DOWN)
                 && showingTvGuide && focused != null) {
 
-            // Stop at the first focusable category.
-            if (guideCategoryScrollView != null
+            // Keep UP from leaving the first visible category.
+            if (key == android.view.KeyEvent.KEYCODE_DPAD_UP
+                    && guideCategoryScrollView != null
                     && guideCategoryScrollView.getVisibility() == View.VISIBLE
                     && guideCategoryScrollView.getChildAt(0) instanceof LinearLayout) {
                 LinearLayout items = (LinearLayout)
                         guideCategoryScrollView.getChildAt(0);
                 for (int i = 0; i < items.getChildCount(); i++) {
                     View child = items.getChildAt(i);
-                    if (child.getVisibility() == View.VISIBLE
-                            && child.isFocusable()) {
+                    if (child.getVisibility() == View.VISIBLE && child.isFocusable()) {
                         if (focused == child) return true;
                         break;
                     }
                 }
             }
 
-            // Stop at the first channel name in the fixed column.
-            if (!guideChannelNameCells.isEmpty()
-                    && focused == guideChannelNameCells.get(0)) {
-                return true;
-            }
-
-            // Stop at the top program row and all of its bricks.
-            android.view.ViewParent rowParent = focused.getParent();
-            if (rowParent instanceof LinearLayout) {
-                LinearLayout row = (LinearLayout) rowParent;
-                android.view.ViewParent gridParent = row.getParent();
-                if (gridParent instanceof LinearLayout) {
-                    LinearLayout guideGrid = (LinearLayout) gridParent;
-                    android.view.ViewParent frameParent = guideGrid.getParent();
-                    if (frameParent instanceof android.widget.FrameLayout
-                            && ((android.widget.FrameLayout) frameParent).getParent()
-                                    instanceof android.widget.HorizontalScrollView) {
-                        android.view.ViewParent verticalParent =
-                                ((android.widget.HorizontalScrollView) frameParent.getParent())
-                                        .getParent();
-                        if (verticalParent instanceof android.widget.ScrollView
-                                && guideGrid.getChildCount() > 0
-                                && guideGrid.getChildAt(0) == row) {
-                            return true;
-                        }
-                    }
-                }
-            }
+            if (moveGuideVerticalFocus(focused, key)) return true;
         }
 
-            if (key == android.view.KeyEvent.KEYCODE_DPAD_LEFT) {
+        if (key == android.view.KeyEvent.KEYCODE_DPAD_LEFT) {
 
                 if (showingTvSeries
                         && tvSeriesCategoryScroll != null
@@ -668,6 +805,8 @@ public class MainActivity extends Activity {
                         return true;
                     }
                 }
+
+                if (moveTvPosterHorizontally(focused, -1)) return true;
 
                 if (showingTvGuide
                         && guideCategoryScrollView != null
@@ -766,7 +905,8 @@ public class MainActivity extends Activity {
                     guideCategoryScrollView.setVisibility(View.GONE);
                     return true;
                 }
-            }
+                            if (moveTvPosterHorizontally(focused, 1)) return true;
+}
         }
 
         if (showingTvGuide
