@@ -648,68 +648,6 @@ public class MainActivity extends Activity {
         return true;
     }
 
-    private boolean moveTvPosterHorizontally(View focused, int direction) {
-        if (focused == null || !(focused.getTag() instanceof String)) return false;
-
-        boolean movies = showingTvVod;
-        boolean series = showingTvSeries;
-        if (!movies && !series) return false;
-
-        LinearLayout grid = movies ? tvVodMovieGrid : tvSeriesGrid;
-        LinearLayout row = focused.getParent() instanceof LinearLayout
-                ? (LinearLayout) focused.getParent() : null;
-
-        if (grid == null || row == null || row.getParent() != grid) return false;
-
-        if (movies) {
-            if ((tvVodCategoryScroll != null
-                    && tvVodCategoryScroll.getVisibility() == View.VISIBLE)
-                    || (tvVodMainMenuScroll != null
-                    && tvVodMainMenuScroll.getVisibility() == View.VISIBLE)) {
-                return false;
-            }
-        } else {
-            if ((tvSeriesCategoryScroll != null
-                    && tvSeriesCategoryScroll.getVisibility() == View.VISIBLE)
-                    || (tvSeriesMainMenuScroll != null
-                    && tvSeriesMainMenuScroll.getVisibility() == View.VISIBLE)) {
-                return false;
-            }
-        }
-
-        ArrayList<Channel> posters = movies
-                ? tvVodLoadedMovies : tvSeriesLoadedShows;
-        String categoryId = movies
-                ? tvVodSelectedCategoryId : tvSeriesSelectedCategoryId;
-        String focusKey = (String) focused.getTag();
-
-        int current = -1;
-        for (int i = 0; i < posters.size(); i++) {
-            if (focusKey.equals(posterStableKey(posters.get(i), movies))) {
-                current = i;
-                break;
-            }
-        }
-
-        int target = current + direction;
-        if (current < 0 || target < 0 || target >= posters.size()) return true;
-
-        int scrollY = movies
-                ? tvVodMovieScroll.getScrollY()
-                : tvSeriesGridScroll.getScrollY();
-
-        Channel poster = posters.remove(current);
-        posters.add(target, poster);
-
-        savePosterOrder(posters, movies, categoryId);
-
-        if (movies) {
-            rebuildTvVodPosterGrid(focusKey, scrollY);
-        } else {
-            rebuildTvSeriesPosterGrid(focusKey, scrollY);
-        }
-        return true;
-    }
 
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
@@ -806,7 +744,6 @@ public class MainActivity extends Activity {
                     }
                 }
 
-                if (moveTvPosterHorizontally(focused, -1)) return true;
 
                 if (showingTvGuide
                         && guideCategoryScrollView != null
@@ -905,7 +842,6 @@ public class MainActivity extends Activity {
                     guideCategoryScrollView.setVisibility(View.GONE);
                     return true;
                 }
-                            if (moveTvPosterHorizontally(focused, 1)) return true;
 }
         }
 
@@ -6211,15 +6147,15 @@ public class MainActivity extends Activity {
         heading.setPadding(0, dp(4), 0, dp(10));
         panel.addView(heading);
 
-        String[] actions = {"↑", "↓", "⇧", "⇩", "A–Z"};
+        String[] actions = {"←", "→", "↑", "↓", "⇧", "⇩", "A–Z"};
         String[] descriptions = {
-                "Move Up", "Move Down", "Move to Top",
-                "Move to Bottom", "Sort A to Z"
+                "Move Left", "Move Right", "Move Up", "Move Down",
+                "Move to Top", "Move to Bottom", "Sort A to Z"
         };
 
         for (int a = 0; a < actions.length; a++) {
             final int action = a;
-            TextView button = label(actions[a], action == 4 ? 19 : 29);
+            TextView button = label(actions[a], action == 6 ? 19 : 29);
             button.setTextColor(Color.WHITE);
             button.setGravity(android.view.Gravity.CENTER);
             button.setFocusable(true);
@@ -6246,7 +6182,7 @@ public class MainActivity extends Activity {
                 int current = posters.indexOf(poster);
                 if (current < 0) return;
 
-                if (action == 4) {
+                if (action == 6) {
                     posters.sort((left, right) -> {
                         String leftName = left.name == null ? "" : left.name;
                         String rightName = right.name == null ? "" : right.name;
@@ -6254,10 +6190,10 @@ public class MainActivity extends Activity {
                     });
                 } else {
                     int target = current;
-                    if (action == 0) target--;
-                    if (action == 1) target++;
-                    if (action == 2) target = 0;
-                    if (action == 3) target = posters.size() - 1;
+                    if (action == 0 || action == 2) target--;
+                    if (action == 1 || action == 3) target++;
+                    if (action == 4) target = 0;
+                    if (action == 5) target = posters.size() - 1;
 
                     if (target >= 0 && target < posters.size()
                             && target != current) {
