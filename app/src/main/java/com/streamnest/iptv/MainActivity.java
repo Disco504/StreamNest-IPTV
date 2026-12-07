@@ -951,10 +951,18 @@ public class MainActivity extends Activity {
                     guideCategoryScrollView.setVisibility(View.VISIBLE);
                     focusGuideSelectedCategory();
                 }
+            } else if (guideMainMenuScroll != null
+                    && guideMainMenuScroll.getVisibility() == View.VISIBLE) {
+                guideMainMenuScroll.setVisibility(View.GONE);
+                focusGuideSelectedCategory();
             } else if (guideCategoryScrollView.getVisibility() == View.VISIBLE) {
-                if (guideMainMenuScroll != null) {
-                    guideMainMenuScroll.setVisibility(View.VISIBLE);
-                    focusFirstGuideMenuItem();
+                guideCategoryScrollView.setVisibility(View.GONE);
+                if (!guideChannelNameCells.isEmpty()) {
+                    View channel = guideChannelNameCells.get(0);
+                    channel.requestFocus();
+                    channel.post(() -> channel.requestRectangleOnScreen(
+                            new android.graphics.Rect(0, 0,
+                                    channel.getWidth(), channel.getHeight()), true));
                 }
             } else {
                 guideCategoryScrollView.setVisibility(View.VISIBLE);
