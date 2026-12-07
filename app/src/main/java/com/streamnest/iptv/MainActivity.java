@@ -1361,7 +1361,7 @@ public class MainActivity extends Activity {
         addHomeSection(mainMenu, "SETTINGS", "Playlist and app settings");
         tvVodMainMenuScroll.addView(mainMenu);
         body.addView(tvVodMainMenuScroll, new LinearLayout.LayoutParams(
-                dp(190), LinearLayout.LayoutParams.MATCH_PARENT));
+                dp(isPhoneLayout() ? 145 : 190), LinearLayout.LayoutParams.MATCH_PARENT));
 
         tvVodCategoryScroll = new ScrollView(this);
         tvVodCategoryScroll.setVisibility(View.GONE);
@@ -3963,21 +3963,24 @@ public class MainActivity extends Activity {
         LinearLayout item = new LinearLayout(this);
         item.setOrientation(LinearLayout.HORIZONTAL);
         item.setGravity(Gravity.CENTER_VERTICAL);
-        item.setPadding(dp(10), dp(9), dp(8), dp(9));
+        item.setPadding(dp(isPhoneLayout() ? 6 : 10),
+        dp(isPhoneLayout() ? 5 : 9), dp(isPhoneLayout() ? 5 : 8),
+        dp(isPhoneLayout() ? 5 : 9));
         item.setBackgroundColor(0x00000000);
         item.setFocusable(true);
         item.setClickable(true);
 
         TextView icon = new TextView(this);
         icon.setText(symbol);
-        icon.setTextSize(20);
+        icon.setTextSize(isPhoneLayout() ? 16 : 20);
         icon.setTextColor(WHITE);
         icon.setGravity(Gravity.CENTER);
         icon.setIncludeFontPadding(false);
-        item.addView(icon, new LinearLayout.LayoutParams(dp(34),
-                dp(30)));
+        item.addView(icon, new LinearLayout.LayoutParams(
+                dp(isPhoneLayout() ? 24 : 34),
+                dp(isPhoneLayout() ? 24 : 30)));
 
-        TextView text = label(title, 16);
+        TextView text = label(title, isPhoneLayout() ? 13 : 16);
         text.setTextColor(WHITE);
         item.addView(text, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -5472,7 +5475,8 @@ public class MainActivity extends Activity {
             previewPlayerView.setPlayer(previewPlayer);
         }
         previewRow.addView(previewPlayerView, new LinearLayout.LayoutParams(
-                0, previewHeight, phoneGuideLayout ? 0.37f : 0.35f));
+        phoneGuideLayout ? dp(196) : 0, previewHeight,
+        phoneGuideLayout ? 0f : 0.35f));
 
         LinearLayout previewInfo = new LinearLayout(this);
         previewInfo.setOrientation(phoneGuideLayout
@@ -5483,9 +5487,9 @@ public class MainActivity extends Activity {
         guidePreviewChannelLogoView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         int logoSize = dp(phoneGuideLayout ? 36 : 64);
         LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(logoSize, logoSize);
-        guidePreviewChannelNameView = label("Now Playing", phoneGuideLayout ? 14 : 16);
+        guidePreviewChannelNameView = label("Now Playing", phoneGuideLayout ? 10 : 16);
         guidePreviewProgramInfoView = label(
-                "Programme information unavailable", phoneGuideLayout ? 12 : 13);
+                "Programme information unavailable", phoneGuideLayout ? 10 : 13);
 
         if (phoneGuideLayout) {
             previewInfo.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -5526,7 +5530,7 @@ public class MainActivity extends Activity {
                             LinearLayout.LayoutParams.WRAP_CONTENT));
         }
         previewRow.addView(previewInfo, new LinearLayout.LayoutParams(
-                0, previewHeight, phoneGuideLayout ? 1.63f : 0.65f));
+        0, previewHeight, phoneGuideLayout ? 1f : 0.65f));
 
         screen.addView(previewRow, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, previewHeight));
@@ -5587,12 +5591,12 @@ public class MainActivity extends Activity {
                 new android.widget.FrameLayout.LayoutParams(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT);
-        contentParams.topMargin = dp(phoneGuideLayout ? 43 : 0);
+        contentParams.topMargin = 0;
         guideContentFrame.addView(guideContent, contentParams);
 
         View guideDivider = new View(this);
         guideDivider.setBackgroundColor(0xFF777777);
-        guideDivider.setVisibility(phoneGuideLayout ? View.VISIBLE : View.GONE);
+        guideDivider.setVisibility(View.GONE);
         android.widget.FrameLayout.LayoutParams dividerParams =
                 new android.widget.FrameLayout.LayoutParams(
                         android.view.ViewGroup.LayoutParams.MATCH_PARENT,
@@ -5603,26 +5607,6 @@ public class MainActivity extends Activity {
         screen.addView(guideContentFrame, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        if (isPhoneLayout()) {
-            android.widget.Button categoriesButton =
-                    new android.widget.Button(this);
-            categoriesButton.setText("CATEGORIES");
-            categoriesButton.setOnClickListener(v -> {
-                if (guideCategoryScrollView == null || guideMainMenuScroll == null) return;
-
-                if (guideMainMenuScroll.getVisibility() == android.view.View.VISIBLE) {
-                    guideMainMenuScroll.setVisibility(android.view.View.GONE);
-                    guideCategoryScrollView.setVisibility(android.view.View.VISIBLE);
-                } else if (guideCategoryScrollView.getVisibility() == android.view.View.VISIBLE) {
-                    guideCategoryScrollView.setVisibility(android.view.View.GONE);
-                    guideMainMenuScroll.setVisibility(android.view.View.VISIBLE);
-                } else {
-                    guideCategoryScrollView.setVisibility(android.view.View.VISIBLE);
-                }
-            });
-            screen.addView(categoriesButton, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, dp(48)));
-        }
 
 
         if (epgSources.length() == 0) {
@@ -6643,8 +6627,10 @@ public class MainActivity extends Activity {
         for (String category : categories) {
             Integer savedCount = categoryCounts.get(category);
             int channelCount = savedCount == null ? 0 : savedCount;
-            TextView item = label(category + " (" + channelCount + ")", 15);
-            item.setPadding(dp(10), dp(14), dp(8), dp(14));
+            TextView item = label(category + " (" + channelCount + ")",
+        isPhoneLayout() ? 10 : 15);
+            item.setPadding(dp(10), dp(isPhoneLayout() ? 7 : 14),
+        dp(8), dp(isPhoneLayout() ? 7 : 14));
             item.setFocusable(true);
             item.setClickable(true);
             item.setLongClickable(true);
@@ -6763,7 +6749,7 @@ if (categoryPrograms == null) {
                 (getResources().getConfiguration().screenWidthDp - 144) / 120);
         final int channelWidth = dp(isPhoneLayout() ? 120 : 220);
         final int slotWidth = dp(30 * pixelsPerMinute);
-        final int rowHeight = dp(isPhoneLayout() ? 20 : 50);
+        final int rowHeight = dp(isPhoneLayout() ? 22 : 50);
 
         SimpleDateFormat clock =
                 new SimpleDateFormat("h:mm a", Locale.getDefault());
@@ -6935,7 +6921,7 @@ if (categoryPrograms == null) {
             }
 
             if (programs.isEmpty()) {
-                TextView stationaryLabel = label(rowName, 12);
+                TextView stationaryLabel = label(rowName, isPhoneLayout() ? 10 : 12);
                 stationaryLabel.setGravity(android.view.Gravity.CENTER_VERTICAL
                         | android.view.Gravity.LEFT);
                 stationaryLabel.setPadding(dp(6), dp(isPhoneLayout() ? 0 : 2), dp(4), dp(isPhoneLayout() ? 0 : 2));
@@ -6958,7 +6944,7 @@ if (categoryPrograms == null) {
                     long blockEnd = blockStart + twoHours;
                     android.widget.FrameLayout brick =
                             new android.widget.FrameLayout(this);
-                    TextView cell = label("", 12);
+                    TextView cell = label("", isPhoneLayout() ? 10 : 12);
                     configureGuideNoInfoBrick(cell, rowChannel);
                     cell.setOnClickListener(v -> {
                         long clickTime = System.currentTimeMillis();
@@ -6971,7 +6957,7 @@ if (categoryPrograms == null) {
                     hourLabels.setOrientation(LinearLayout.HORIZONTAL);
                     hourLabels.setGravity(android.view.Gravity.CENTER);
                     for (int hour = 0; hour < 2; hour++) {
-                        TextView name = label(rowName, 11);
+                        TextView name = label(rowName, isPhoneLayout() ? 10 : 11);
                         name.setGravity(android.view.Gravity.CENTER);
                         if (isPhoneLayout()) {
                             name.setSingleLine(true);
