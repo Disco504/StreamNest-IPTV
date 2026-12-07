@@ -5475,15 +5475,37 @@ public class MainActivity extends Activity {
                 0, previewHeight, phoneGuideLayout ? 1.2f : 0.35f));
 
         LinearLayout previewInfo = new LinearLayout(this);
-        previewInfo.setOrientation(LinearLayout.VERTICAL);
+        previewInfo.setOrientation(phoneGuideLayout
+                ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         previewInfo.setBackgroundColor(PANEL);
-        previewInfo.setPadding(dp(10), phoneGuideLayout ? dp(8) : 0, dp(8), dp(8));
+        previewInfo.setPadding(dp(10), phoneGuideLayout ? 0 : 0, dp(8), dp(8));
         guidePreviewChannelLogoView = new android.widget.ImageView(this);
         guidePreviewChannelLogoView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         int logoSize = dp(phoneGuideLayout ? 36 : 64);
         LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(logoSize, logoSize);
-        guidePreviewChannelNameView = label("Now Playing", 16);
-        if (!phoneGuideLayout) {
+        guidePreviewChannelNameView = label("Now Playing", phoneGuideLayout ? 14 : 16);
+        guidePreviewProgramInfoView = label(
+                "Programme information unavailable", phoneGuideLayout ? 12 : 13);
+
+        if (phoneGuideLayout) {
+            previewInfo.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            guidePreviewChannelNameView.setSingleLine(true);
+            guidePreviewChannelNameView.setEllipsize(
+                    android.text.TextUtils.TruncateAt.END);
+            previewInfo.addView(guidePreviewChannelLogoView, logoParams);
+            previewInfo.addView(guidePreviewChannelNameView,
+                    new LinearLayout.LayoutParams(
+                            0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.8f));
+
+            guidePreviewProgramInfoView.setSingleLine(true);
+            guidePreviewProgramInfoView.setEllipsize(
+                    android.text.TextUtils.TruncateAt.MARQUEE);
+            guidePreviewProgramInfoView.setMarqueeRepeatLimit(-1);
+            guidePreviewProgramInfoView.setSelected(true);
+            previewInfo.addView(guidePreviewProgramInfoView,
+                    new LinearLayout.LayoutParams(
+                            0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.2f));
+        } else {
             LinearLayout previewHeader = new LinearLayout(this);
             previewHeader.setOrientation(LinearLayout.HORIZONTAL);
             previewHeader.setGravity(android.view.Gravity.CENTER_VERTICAL);
@@ -5496,21 +5518,12 @@ public class MainActivity extends Activity {
                     new LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT));
-        } else {
-            logoParams.gravity = android.view.Gravity.CENTER_HORIZONTAL;
-            previewInfo.addView(guidePreviewChannelLogoView, logoParams);
-            previewInfo.addView(guidePreviewChannelNameView);
-        }
-        guidePreviewProgramInfoView = label(
-                "Programme information unavailable", 13);
-        if (!phoneGuideLayout) {
+
             guidePreviewProgramInfoView.setPadding(0, 0, 0, 0);
             previewInfo.addView(guidePreviewProgramInfoView,
                     new LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.MATCH_PARENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT));
-        } else {
-            previewInfo.addView(guidePreviewProgramInfoView);
         }
         previewRow.addView(previewInfo, new LinearLayout.LayoutParams(
                 0, previewHeight, phoneGuideLayout ? 0.8f : 0.65f));
@@ -7702,7 +7715,9 @@ if (categoryPrograms == null) {
             info.append("\nProgramme information unavailable");
         }
 
-        guidePreviewProgramInfoView.setText(info.toString());
+        guidePreviewProgramInfoView.setText(isPhoneLayout()
+                ? info.toString().replace("\n", "  •  ")
+                : info.toString());
     }
 
     private void selectGuideChannel(Channel channel) {
