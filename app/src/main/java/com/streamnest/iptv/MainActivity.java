@@ -5472,13 +5472,13 @@ public class MainActivity extends Activity {
             previewPlayerView.setPlayer(previewPlayer);
         }
         previewRow.addView(previewPlayerView, new LinearLayout.LayoutParams(
-                0, previewHeight, phoneGuideLayout ? 1.2f : 0.35f));
+                0, previewHeight, phoneGuideLayout ? 0.37f : 0.35f));
 
         LinearLayout previewInfo = new LinearLayout(this);
         previewInfo.setOrientation(phoneGuideLayout
                 ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         previewInfo.setBackgroundColor(PANEL);
-        previewInfo.setPadding(dp(10), phoneGuideLayout ? 0 : 0, dp(8), dp(8));
+        previewInfo.setPadding(dp(10), 0, dp(8), phoneGuideLayout ? 0 : dp(8));
         guidePreviewChannelLogoView = new android.widget.ImageView(this);
         guidePreviewChannelLogoView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         int logoSize = dp(phoneGuideLayout ? 36 : 64);
@@ -5526,7 +5526,7 @@ public class MainActivity extends Activity {
                             LinearLayout.LayoutParams.WRAP_CONTENT));
         }
         previewRow.addView(previewInfo, new LinearLayout.LayoutParams(
-                0, previewHeight, phoneGuideLayout ? 0.8f : 0.65f));
+                0, previewHeight, phoneGuideLayout ? 1.63f : 0.65f));
 
         screen.addView(previewRow, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, previewHeight));
@@ -6763,7 +6763,7 @@ if (categoryPrograms == null) {
                 (getResources().getConfiguration().screenWidthDp - 144) / 120);
         final int channelWidth = dp(isPhoneLayout() ? 120 : 220);
         final int slotWidth = dp(30 * pixelsPerMinute);
-        final int rowHeight = dp(isPhoneLayout() ? 54 : 50);
+        final int rowHeight = dp(isPhoneLayout() ? 20 : 50);
 
         SimpleDateFormat clock =
                 new SimpleDateFormat("h:mm a", Locale.getDefault());
@@ -6885,7 +6885,7 @@ if (categoryPrograms == null) {
             LinearLayout channelCell = new LinearLayout(this);
             channelCell.setOrientation(LinearLayout.HORIZONTAL);
             channelCell.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            channelCell.setPadding(dp(5), dp(3), dp(5), dp(3));
+            channelCell.setPadding(dp(5), dp(isPhoneLayout() ? 0 : 3), dp(5), dp(isPhoneLayout() ? 0 : 3));
             channelCell.setFocusable(true);
             channelCell.setClickable(true);
             channelCell.setTag(rowChannel);
@@ -6903,19 +6903,21 @@ if (categoryPrograms == null) {
                     new android.widget.ImageView(this);
             logoView.setScaleType(
                     android.widget.ImageView.ScaleType.FIT_CENTER);
+            int channelLogoSize = dp(isPhoneLayout() ? 16 : 34);
             channelCell.addView(logoView, new LinearLayout.LayoutParams(
-                    dp(34), dp(34)));
+                    channelLogoSize, channelLogoSize));
 
-            TextView channelLabel = label(rowName, 13);
+            TextView channelLabel = label(rowName, isPhoneLayout() ? 10 : 13);
             channelLabel.setSingleLine(true);
             channelLabel.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
             channelLabel.setMarqueeRepeatLimit(-1);
+            channelLabel.setSelected(isPhoneLayout());
             channelLabel.setGravity(
                     android.view.Gravity.CENTER_VERTICAL);
-            channelLabel.setPadding(dp(6), dp(4), dp(2), dp(4));
+            channelLabel.setPadding(dp(6), dp(isPhoneLayout() ? 0 : 4), dp(2), dp(isPhoneLayout() ? 0 : 4));
             channelCell.setOnFocusChangeListener((v, focused) -> {
                 updateGuideChannelNameCell(v, rowChannel, focused);
-                channelLabel.setSelected(focused);
+                channelLabel.setSelected(isPhoneLayout() || focused);
                 if (focused && isTelevisionDevice()) {
                     v.post(() -> v.requestRectangleOnScreen(
                 new android.graphics.Rect(
@@ -6936,9 +6938,16 @@ if (categoryPrograms == null) {
                 TextView stationaryLabel = label(rowName, 12);
                 stationaryLabel.setGravity(android.view.Gravity.CENTER_VERTICAL
                         | android.view.Gravity.LEFT);
-                stationaryLabel.setPadding(dp(6), dp(2), dp(4), dp(2));
-                stationaryLabel.setMaxLines(2);
-                stationaryLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                stationaryLabel.setPadding(dp(6), dp(isPhoneLayout() ? 0 : 2), dp(4), dp(isPhoneLayout() ? 0 : 2));
+                if (isPhoneLayout()) {
+                    stationaryLabel.setSingleLine(true);
+                    stationaryLabel.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+                    stationaryLabel.setMarqueeRepeatLimit(-1);
+                    stationaryLabel.setSelected(true);
+                } else {
+                    stationaryLabel.setMaxLines(2);
+                    stationaryLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                }
                 configureGuideNoInfoBrick(stationaryLabel, rowChannel);
                 stationaryLabels.addView(stationaryLabel,
                         new LinearLayout.LayoutParams(dp(160), rowHeight));
@@ -6964,8 +6973,15 @@ if (categoryPrograms == null) {
                     for (int hour = 0; hour < 2; hour++) {
                         TextView name = label(rowName, 11);
                         name.setGravity(android.view.Gravity.CENTER);
-                        name.setMaxLines(2);
-                        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        if (isPhoneLayout()) {
+                            name.setSingleLine(true);
+                            name.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+                            name.setMarqueeRepeatLimit(-1);
+                            name.setSelected(true);
+                        } else {
+                            name.setMaxLines(2);
+                            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        }
                         hourLabels.addView(name, new LinearLayout.LayoutParams(
                                 0, -1, 1f));
                     }
@@ -6994,7 +7010,9 @@ if (categoryPrograms == null) {
                         TextView gapBrick = label(rowName, 11);
                         gapBrick.setGravity(android.view.Gravity.CENTER);
                         gapBrick.setSingleLine(true);
-                        gapBrick.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        gapBrick.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+                        gapBrick.setMarqueeRepeatLimit(-1);
+                        gapBrick.setSelected(isPhoneLayout());
                         android.graphics.drawable.GradientDrawable gapBackground =
                                 new android.graphics.drawable.GradientDrawable();
                         gapBackground.setColor(PANEL);
@@ -7026,6 +7044,7 @@ if (categoryPrograms == null) {
                 brick.setSingleLine(true);
                 brick.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
                 brick.setMarqueeRepeatLimit(-1);
+                brick.setSelected(isPhoneLayout());
                 brick.setFocusable(true);
                 brick.setClickable(true);
 
@@ -7096,7 +7115,9 @@ if (categoryPrograms == null) {
                 TextView gapBrick = label(rowName, 11);
                 gapBrick.setGravity(android.view.Gravity.CENTER);
                 gapBrick.setSingleLine(true);
-                gapBrick.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                gapBrick.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+                gapBrick.setMarqueeRepeatLimit(-1);
+                gapBrick.setSelected(isPhoneLayout());
                 android.graphics.drawable.GradientDrawable gapBackground =
                         new android.graphics.drawable.GradientDrawable();
                 gapBackground.setColor(PANEL);
