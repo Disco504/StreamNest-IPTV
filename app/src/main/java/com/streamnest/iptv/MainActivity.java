@@ -6757,14 +6757,14 @@ if (categoryPrograms == null) {
         LinearLayout channelRows = new LinearLayout(this);
         channelRows.setOrientation(LinearLayout.VERTICAL);
         channelRows.setDividerDrawable(new android.graphics.drawable.ColorDrawable(0xFF101827));
-        channelRows.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        channelRows.setShowDividers(isPhoneLayout() ? LinearLayout.SHOW_DIVIDER_NONE : LinearLayout.SHOW_DIVIDER_MIDDLE);
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
         LinearLayout stationaryLabels = new LinearLayout(this);
         stationaryLabels.setOrientation(LinearLayout.VERTICAL);
         grid.setDividerDrawable(
                 new android.graphics.drawable.ColorDrawable(0xFF101827));
-        grid.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        grid.setShowDividers(isPhoneLayout() ? LinearLayout.SHOW_DIVIDER_NONE : LinearLayout.SHOW_DIVIDER_MIDDLE);
 
         LinearLayout timeHeader = new LinearLayout(this);
         timeHeader.setOrientation(LinearLayout.HORIZONTAL);
@@ -6995,13 +6995,16 @@ if (categoryPrograms == null) {
                                 (gapStop - gapCursor) / 60000.0));
                         TextView gapBrick = label(rowName, isPhoneLayout() ? 10 : 11);
                         gapBrick.setGravity(android.view.Gravity.CENTER);
+                        if (isPhoneLayout()) {
+                            gapBrick.setPadding(0, 0, 0, 0);
+                        }
                         gapBrick.setSingleLine(true);
                         gapBrick.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
                         gapBrick.setMarqueeRepeatLimit(-1);
                         gapBrick.setSelected(isPhoneLayout());
                         android.graphics.drawable.GradientDrawable gapBackground =
                                 new android.graphics.drawable.GradientDrawable();
-                        gapBackground.setColor(PANEL);
+                        gapBackground.setColor(isPhoneLayout() ? BLUE : PANEL);
                         gapBackground.setCornerRadius(dp(4));
                         gapBackground.setStroke(dp(1), 0xFF101827);
                         gapBrick.setBackground(gapBackground);
@@ -7036,7 +7039,7 @@ if (categoryPrograms == null) {
 
                 android.graphics.drawable.GradientDrawable normalBrick =
                         new android.graphics.drawable.GradientDrawable();
-                normalBrick.setColor(PANEL);
+                normalBrick.setColor(isPhoneLayout() ? BLUE : PANEL);
                 normalBrick.setCornerRadius(dp(4));
                 normalBrick.setStroke(dp(1), 0xFF101827);
 
@@ -7100,13 +7103,16 @@ if (categoryPrograms == null) {
                         (gapStop - cursor) / 60000.0));
                 TextView gapBrick = label(rowName, isPhoneLayout() ? 10 : 11);
                 gapBrick.setGravity(android.view.Gravity.CENTER);
+                if (isPhoneLayout()) {
+                    gapBrick.setPadding(0, 0, 0, 0);
+                }
                 gapBrick.setSingleLine(true);
                 gapBrick.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
                 gapBrick.setMarqueeRepeatLimit(-1);
                 gapBrick.setSelected(isPhoneLayout());
                 android.graphics.drawable.GradientDrawable gapBackground =
                         new android.graphics.drawable.GradientDrawable();
-                gapBackground.setColor(PANEL);
+                gapBackground.setColor(isPhoneLayout() ? BLUE : PANEL);
                 gapBackground.setCornerRadius(dp(4));
                 gapBackground.setStroke(dp(1), 0xFF101827);
                 gapBrick.setBackground(gapBackground);
@@ -7630,7 +7636,7 @@ if (categoryPrograms == null) {
     private void configureGuideNoInfoBrick(TextView brick, Channel channel) {
         android.graphics.drawable.GradientDrawable normal =
                 new android.graphics.drawable.GradientDrawable();
-        normal.setColor(PANEL);
+        normal.setColor(isPhoneLayout() ? BLUE : PANEL);
         normal.setStroke(dp(1), 0xFF101827);
 
         android.graphics.drawable.GradientDrawable focused =
