@@ -652,9 +652,10 @@ public class MainActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
         if (event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK) {
-            if (event.getAction() == android.view.KeyEvent.ACTION_UP
-                    && guideBackLongPressHandled) {
-                guideBackLongPressHandled = false;
+            if (guideBackLongPressHandled) {
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    guideBackLongPressHandled = false;
+                }
                 return true;
             }
             if (event.getAction() == android.view.KeyEvent.ACTION_DOWN
@@ -845,7 +846,8 @@ public class MainActivity extends Activity {
 }
         }
 
-        if (showingTvGuide
+        if (!isTelevisionDevice()
+                && showingTvGuide
                 && event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK
                 && event.getAction() == android.view.KeyEvent.ACTION_DOWN
                 && event.isLongPress()
@@ -7888,6 +7890,7 @@ private void playChannel(Channel channel) {
         }
 
         Intent intent = new Intent(this, PlayerActivity.class);
+        intent.putExtra("suppress_initial_back_release", guideBackLongPressHandled);
         intent.putExtra("channel_name", channel.name);
         intent.putExtra("channel_logo", channel.logoUrl);
         intent.putExtra("channel_group", channel.group);

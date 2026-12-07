@@ -53,6 +53,7 @@ public class PlayerActivity extends Activity {
     private static final String TAG = "StreamNest";
     private ExoPlayer player;
     private Player.Listener playerListener;
+    private boolean suppressInitialBackRelease = false;
     private boolean resumePlaybackAfterPause = false;
     private PlayerView playerView;
     private View playbackSettingsButton;
@@ -130,6 +131,8 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        suppressInitialBackRelease = getIntent().getBooleanExtra(
+                "suppress_initial_back_release", false);
 
         streamUrl = getIntent().getStringExtra("stream_url");
         channelName = getIntent().getStringExtra("channel_name");
@@ -894,6 +897,13 @@ public class PlayerActivity extends Activity {
                 return true;
             }
         }
+        if (key == KeyEvent.KEYCODE_BACK
+                && event.getAction() == KeyEvent.ACTION_UP
+                && suppressInitialBackRelease) {
+            suppressInitialBackRelease = false;
+            return true;
+        }
+
         if (getIntent().getBooleanExtra("is_live_stream", true)
                 && (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_ESCAPE)) {
             if (event.getAction() == KeyEvent.ACTION_DOWN
