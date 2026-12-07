@@ -954,15 +954,13 @@ public class MainActivity extends Activity {
             } else if (guideMainMenuScroll != null
                     && guideMainMenuScroll.getVisibility() == View.VISIBLE) {
                 guideMainMenuScroll.setVisibility(View.GONE);
+                guideCategoryScrollView.setVisibility(View.VISIBLE);
                 focusGuideSelectedCategory();
             } else if (guideCategoryScrollView.getVisibility() == View.VISIBLE) {
                 guideCategoryScrollView.setVisibility(View.GONE);
-                if (!guideChannelNameCells.isEmpty()) {
-                    View channel = guideChannelNameCells.get(0);
-                    channel.requestFocus();
-                    channel.post(() -> channel.requestRectangleOnScreen(
-                            new android.graphics.Rect(0, 0,
-                                    channel.getWidth(), channel.getHeight()), true));
+                if (guideMainMenuScroll != null) {
+                    guideMainMenuScroll.setVisibility(View.VISIBLE);
+                    focusFirstGuideMenuItem();
                 }
             } else {
                 guideCategoryScrollView.setVisibility(View.VISIBLE);
@@ -4104,7 +4102,20 @@ public class MainActivity extends Activity {
         doneParams.topMargin = dp(12);
         panel.addView(done, doneParams);
 
-        dialog.setView(panel);
+        ScrollView scrollView = new ScrollView(this);
+    scrollView.setFillViewport(true);
+    scrollView.setClipToPadding(false);
+    scrollView.setSmoothScrollingEnabled(true);
+    scrollView.setVerticalScrollBarEnabled(true);
+    scrollView.setDescendantFocusability(
+            android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS);
+    scrollView.setBackgroundColor(NAVY);
+    scrollView.addView(panel,
+            new ScrollView.LayoutParams(
+                    ScrollView.LayoutParams.MATCH_PARENT,
+                    ScrollView.LayoutParams.WRAP_CONTENT));
+    dialog.setView(scrollView);
+
         dialog.setCancelable(true);
         dialog.setCanceledOnTouchOutside(false);
         dialog.show();
