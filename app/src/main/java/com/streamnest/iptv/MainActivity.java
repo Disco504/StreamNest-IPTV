@@ -6993,7 +6993,7 @@ if (categoryPrograms == null) {
                         long gapStop = Math.min(startTime, gapCursor + slotMillis);
                         int gapMinutes = Math.max(1, (int) Math.ceil(
                                 (gapStop - gapCursor) / 60000.0));
-                        TextView gapBrick = label(rowName, 11);
+                        TextView gapBrick = label(rowName, isPhoneLayout() ? 10 : 11);
                         gapBrick.setGravity(android.view.Gravity.CENTER);
                         gapBrick.setSingleLine(true);
                         gapBrick.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
@@ -7024,7 +7024,7 @@ if (categoryPrograms == null) {
                 TextView brick = label(
                         title + "  |  " + clock.format(new Date(startTime))
                                 + " - " + clock.format(new Date(stopTime)),
-                        14);
+                        isPhoneLayout() ? 10 : 14);
                 brick.setGravity(android.view.Gravity.CENTER_VERTICAL);
                 brick.setPadding(dp(5), 0, dp(5), 0);
                 brick.setSingleLine(true);
@@ -7098,7 +7098,7 @@ if (categoryPrograms == null) {
                 long gapStop = Math.min(gridEnd, cursor + slotMillis);
                 int gapMinutes = Math.max(1, (int) Math.ceil(
                         (gapStop - cursor) / 60000.0));
-                TextView gapBrick = label(rowName, 11);
+                TextView gapBrick = label(rowName, isPhoneLayout() ? 10 : 11);
                 gapBrick.setGravity(android.view.Gravity.CENTER);
                 gapBrick.setSingleLine(true);
                 gapBrick.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
