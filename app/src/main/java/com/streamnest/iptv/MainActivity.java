@@ -180,6 +180,9 @@ public class MainActivity extends Activity {
     private int guidePendingMoveScrollY = -1;
     private static final int GUIDE_CHANNEL_BATCH_SIZE = 40;
     private final ArrayList<View> guideChannelNameCells = new ArrayList<>();
+    private View guideGridReturnFocus;
+
+
     private static class PlaylistProfile {
         String id;
         String name;
@@ -532,6 +535,98 @@ public class MainActivity extends Activity {
         return row.indexOfChild(focused) == 0;
     }
 
+
+    private int guideFocusScreenCenterY(View view) {
+        if (view == null) return -1;
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        return location[1] + view.getHeight() / 2;
+    }
+
+    private ScrollView findGuideFocusScroll(View view) {
+        android.view.ViewParent parent = view == null ? null : view.getParent();
+        while (parent instanceof View) {
+            if (parent instanceof ScrollView) return (ScrollView) parent;
+            parent = parent.getParent();
+        }
+        return null;
+    }
+
+    private boolean isGuideGridFocus(View view) {
+        if (view == null) return false;
+        if (guideChannelNameCells.contains(view)) return true;
+
+        ScrollView scroll = findGuideFocusScroll(view);
+        return scroll != null
+                && scroll != guideCategoryScrollView
+                && scroll != guideMainMenuScroll;
+    }
+
+    private View findGuideSelectedCategory() {
+        if (guideCategoryScrollView == null
+                || !(guideCategoryScrollView.getChildAt(0) instanceof LinearLayout)) {
+            return null;
+        }
+
+        LinearLayout items = (LinearLayout) guideCategoryScrollView.getChildAt(0);
+        for (int i = 0; i < items.getChildCount(); i++) {
+            View child = items.getChildAt(i);
+            if (child.getVisibility() == View.VISIBLE
+                    && child.isFocusable()
+                    && child.isSelected()) {
+                return child;
+            }
+        }
+
+        for (int i = 0; i < items.getChildCount(); i++) {
+            View child = items.getChildAt(i);
+            if (child.getVisibility() == View.VISIBLE && child.isFocusable()) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    private View findFirstGuideMenuItem() {
+        if (guideMainMenuScroll == null
+                || !(guideMainMenuScroll.getChildAt(0) instanceof LinearLayout)) {
+            return null;
+        }
+
+        LinearLayout items = (LinearLayout) guideMainMenuScroll.getChildAt(0);
+        for (int i = 0; i < items.getChildCount(); i++) {
+            View child = items.getChildAt(i);
+            if (child.getVisibility() == View.VISIBLE && child.isFocusable()) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    private void restoreGuideFocusAtScreenY(
+            View target, ScrollView scroll, int desiredScreenY) {
+        if (target == null) return;
+
+        target.post(() -> {
+            target.requestFocus();
+
+            if (scroll == null || desiredScreenY < 0) return;
+
+            scroll.post(() -> {
+                if (target.getParent() == null) return;
+
+                int currentY = guideFocusScreenCenterY(target);
+                if (currentY < 0) return;
+
+                int contentHeight = scroll.getChildAt(0) == null
+                        ? 0 : scroll.getChildAt(0).getHeight();
+                int maxScroll = Math.max(0, contentHeight - scroll.getHeight());
+                int targetScrollY = scroll.getScrollY() + currentY - desiredScreenY;
+                scroll.scrollTo(0, Math.max(0, Math.min(maxScroll, targetScrollY)));
+            });
+        });
+    }
+
     private void focusFirstGuideMenuItem() {
         if (guideMainMenuScroll == null
                 || !(guideMainMenuScroll.getChildAt(0) instanceof LinearLayout)) {
@@ -747,43 +842,31 @@ public class MainActivity extends Activity {
 
 
                 if (showingTvGuide
-                        && guideCategoryScrollView != null
-                        && guideCategoryScrollView.getVisibility() == View.VISIBLE
-                        && guideMainMenuScroll != null
-                        && guideMainMenuScroll.getVisibility() != View.VISIBLE
-                        && focused != null
-                        && guideCategoryScrollView.getChildAt(0) instanceof LinearLayout
-                        && focused.getParent() == guideCategoryScrollView.getChildAt(0)) {
-                    guideMainMenuScroll.setVisibility(View.VISIBLE);
-                    focusFirstGuideMenuItem();
-                    return true;
-                }
+            && guideCategoryScrollView != null
+            && guideCategoryScrollView.getVisibility() == View.VISIBLE
+            && guideMainMenuScroll != null
+            && guideMainMenuScroll.getVisibility() != View.VISIBLE
+            && focused != null
+            && guideCategoryScrollView.getChildAt(0) instanceof LinearLayout
+            && focused.getParent() == guideCategoryScrollView.getChildAt(0)) {
+        int screenY = guideFocusScreenCenterY(focused);
+        guideMainMenuScroll.setVisibility(View.VISIBLE);
+        View target = findFirstGuideMenuItem();
+        restoreGuideFocusAtScreenY(target, guideMainMenuScroll, screenY);
+        return true;
+    }
 
                 if (showingTvGuide
-                        && guideCategoryScrollView != null
-                        && guideCategoryScrollView.getVisibility() != View.VISIBLE
-                        && focused != null
-                        && guideChannelNameCells.contains(focused)) {
-                    guideCategoryScrollView.setVisibility(View.VISIBLE);
-
-                    View list = guideCategoryScrollView.getChildAt(0);
-                    if (list instanceof LinearLayout) {
-                        LinearLayout items = (LinearLayout) list;
-                        View selectedCategory = null;
-                        for (int i = 0; i < items.getChildCount(); i++) {
-                            View child = items.getChildAt(i);
-                            if (child.isSelected()) {
-                                selectedCategory = child;
-                                break;
-                            }
-                        }
-                        if (selectedCategory == null && items.getChildCount() > 0) {
-                            selectedCategory = items.getChildAt(0);
-                        }
-                        if (selectedCategory != null) selectedCategory.requestFocus();
-                    }
-                    return true;
-                }
+            && guideCategoryScrollView != null
+            && guideCategoryScrollView.getVisibility() != View.VISIBLE
+            && isGuideGridFocus(focused)) {
+        guideGridReturnFocus = focused;
+        int screenY = guideFocusScreenCenterY(focused);
+        guideCategoryScrollView.setVisibility(View.VISIBLE);
+        View target = findGuideSelectedCategory();
+        restoreGuideFocusAtScreenY(target, guideCategoryScrollView, screenY);
+        return true;
+    }
             }
 
             if (key == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
@@ -830,19 +913,31 @@ public class MainActivity extends Activity {
                 }
 
                 if (showingTvGuide
-                        && guideMainMenuScroll != null
-                        && guideMainMenuScroll.getVisibility() == View.VISIBLE) {
-                    guideMainMenuScroll.setVisibility(View.GONE);
-                    focusGuideSelectedCategory();
-                    return true;
-                }
+            && guideMainMenuScroll != null
+            && guideMainMenuScroll.getVisibility() == View.VISIBLE) {
+        int screenY = guideFocusScreenCenterY(focused);
+        guideMainMenuScroll.setVisibility(View.GONE);
+        View target = findGuideSelectedCategory();
+        restoreGuideFocusAtScreenY(target, guideCategoryScrollView, screenY);
+        return true;
+    }
 
                 if (showingTvGuide
-                        && guideCategoryScrollView != null
-                        && guideCategoryScrollView.getVisibility() == View.VISIBLE) {
-                    guideCategoryScrollView.setVisibility(View.GONE);
-                    return true;
-                }
+            && guideCategoryScrollView != null
+            && guideCategoryScrollView.getVisibility() == View.VISIBLE) {
+        int screenY = guideFocusScreenCenterY(focused);
+        guideCategoryScrollView.setVisibility(View.GONE);
+
+        View target = guideGridReturnFocus;
+        if (target == null || target.getParent() == null) {
+            target = guideChannelNameCells.isEmpty()
+                    ? null : guideChannelNameCells.get(0);
+        }
+
+        ScrollView gridScroll = findGuideFocusScroll(target);
+        restoreGuideFocusAtScreenY(target, gridScroll, screenY);
+        return true;
+    }
 }
         }
 
