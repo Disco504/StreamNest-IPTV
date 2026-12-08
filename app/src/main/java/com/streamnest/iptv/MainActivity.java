@@ -5814,6 +5814,9 @@ public class MainActivity extends Activity {
                 final String username = prefs.getString("xtream_username", "");
                 final String password = prefs.getString("xtream_password", "");
                 Thread worker = new Thread(() -> {
+                    final long epgStartTime = System.currentTimeMillis();
+                    android.util.Log.i("StreamNestTiming",
+                            "Xtream EPG download START: channels=" + guideChannels.size());
                     ArrayList<EpgProgram> programs = new ArrayList<>();
                     ExecutorService pool = Executors.newFixedThreadPool(4);
                     try {
@@ -5851,10 +5854,18 @@ public class MainActivity extends Activity {
                         pool.shutdownNow();
                     }
                     final ArrayList<EpgProgram> loaded = programs;
+                    android.util.Log.i("StreamNestTiming",
+                            "Xtream EPG download END: programs=" + loaded.size()
+                                    + ", elapsedMs="
+                                    + (System.currentTimeMillis() - epgStartTime));
                     runOnUiThread(() -> {
+                        final long renderStartTime = System.currentTimeMillis();
                         guidePrograms = loaded;
                         updateGuidePreviewProgramInfo(guidePreviewChannel);
                         renderGuidePrograms(loaded, channelMap, status, categoryList, results);
+                        android.util.Log.i("StreamNestTiming",
+                                "Xtream guide render END: elapsedMs="
+                                        + (System.currentTimeMillis() - renderStartTime));
                     });
                 });
                 worker.start();
