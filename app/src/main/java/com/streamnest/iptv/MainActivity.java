@@ -676,6 +676,77 @@ public class MainActivity extends Activity {
         return best;
     }
 
+    private boolean hasFocusableGuideView(View root) {
+        if (root == null || root.getVisibility() != View.VISIBLE) return false;
+        if (root.isFocusable()) return true;
+
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup group = (android.view.ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (hasFocusableGuideView(group.getChildAt(i))) return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean moveGuideFocusToChannelName(View focused) {
+        if (focused == null || guideChannelNameCells.isEmpty()) return false;
+
+        View current = focused;
+        LinearLayout programRow = null;
+
+        while (current != null && current.getParent() != null) {
+            android.view.ViewParent parent = current.getParent();
+
+            if (parent instanceof LinearLayout) {
+                LinearLayout possibleRow = (LinearLayout) parent;
+                android.view.ViewParent gridParent = possibleRow.getParent();
+
+                if (gridParent instanceof LinearLayout
+                        && ((LinearLayout) gridParent).getParent()
+                        instanceof android.widget.FrameLayout
+                        && ((android.widget.FrameLayout) ((LinearLayout) gridParent).getParent())
+                        .getParent() instanceof android.widget.HorizontalScrollView) {
+                    programRow = possibleRow;
+                    break;
+                }
+            }
+
+            current = parent instanceof View ? (View) parent : null;
+        }
+
+        if (programRow == null) return false;
+
+        int rowIndex = -1;
+        android.view.ViewParent gridParent = programRow.getParent();
+        if (gridParent instanceof LinearLayout) {
+            rowIndex = ((LinearLayout) gridParent).indexOfChild(programRow);
+        }
+
+        if (rowIndex < 0 || rowIndex >= guideChannelNameCells.size()) {
+            return false;
+        }
+
+        int focusedIndex = programRow.indexOfChild(current);
+        if (focusedIndex < 0) return false;
+
+        for (int i = 0; i < focusedIndex; i++) {
+            View earlier = programRow.getChildAt(i);
+            if (hasFocusableGuideView(earlier)) {
+                return false;
+            }
+        }
+
+        View channelCell = guideChannelNameCells.get(rowIndex);
+        if (channelCell == null || !channelCell.isFocusable()) return false;
+
+        channelCell.requestFocus();
+        channelCell.post(() -> channelCell.requestRectangleOnScreen(
+                new android.graphics.Rect(
+                        0, 0, channelCell.getWidth(), channelCell.getHeight()), true));
+        return true;
+    }
+
     private boolean moveGuideVerticalFocus(View focused, int key) {
         if (focused == null || guideChannelNameCells.isEmpty()) return false;
 
@@ -788,6 +859,13 @@ public class MainActivity extends Activity {
 
         if (key == android.view.KeyEvent.KEYCODE_DPAD_LEFT) {
 
+                if (showingTvGuide
+                        && guideCategoryScrollView != null
+                        && guideCategoryScrollView.getVisibility() != View.VISIBLE
+                        && moveGuideFocusToChannelName(focused)) {
+                    return true;
+                }
+
                 if (showingTvSeries
                         && tvSeriesCategoryScroll != null
                         && tvSeriesCategoryScroll.getVisibility() != View.VISIBLE
@@ -859,7 +937,8 @@ public class MainActivity extends Activity {
                 if (showingTvGuide
             && guideCategoryScrollView != null
             && guideCategoryScrollView.getVisibility() != View.VISIBLE
-            && isGuideGridFocus(focused)) {
+            && focused != null
+            && guideChannelNameCells.contains(focused)) {
         guideGridReturnFocus = focused;
         int screenY = guideFocusScreenCenterY(focused);
         guideCategoryScrollView.setVisibility(View.VISIBLE);
