@@ -6568,6 +6568,8 @@ public class MainActivity extends Activity {
         menuScrollY = parent instanceof ScrollView
                 ? ((ScrollView) parent).getScrollY() : 0;
 
+        final int[] movedChannelScreenY = {-1};
+
         android.app.Dialog dialog = new android.app.Dialog(this);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
@@ -6693,6 +6695,13 @@ public class MainActivity extends Activity {
                     return;
                 }
 
+                if (movedChannelScreenY[0] < 0) {
+                    View selectedCell = from < guideChannelNameCells.size()
+                            ? guideChannelNameCells.get(from) : null;
+                    movedChannelScreenY[0] =
+                            guideFocusScreenCenterY(selectedCell);
+                }
+
                 channels.remove(from);
                 channels.add(to, channel);
                 saveGuideChannelOrder(category, channels);
@@ -6731,7 +6740,10 @@ public class MainActivity extends Activity {
         dialog.setOnDismissListener(d -> {
             for (View cell : guideChannelNameCells) {
                 if (cell.getTag() == channel) {
-                    cell.requestFocus();
+                    restoreGuideFocusAtScreenY(
+                            cell,
+                            findGuideFocusScroll(cell),
+                            movedChannelScreenY[0]);
                     break;
                 }
             }
