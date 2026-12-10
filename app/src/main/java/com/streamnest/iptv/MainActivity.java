@@ -6557,7 +6557,8 @@ public class MainActivity extends Activity {
     private void showGuideChannelMoveMenu(View anchor, Channel channel, String category,
             ArrayList<Channel> channels,
             Map<String, ArrayList<EpgProgram>> grouped,
-            Map<String, ArrayList<Channel>> channelMap, LinearLayout results) {
+            Map<String, ArrayList<Channel>> channelMap, LinearLayout results,
+            LinearLayout channelRows, LinearLayout grid) {
 
         final int menuScrollY;
         android.view.ViewParent parent = anchor.getParent();
@@ -6692,12 +6693,34 @@ public class MainActivity extends Activity {
                     return;
                 }
 
-                guidePendingMoveScrollY = menuScrollY;
-                guidePendingMoveChannelKey = guideChannelOrderKey(channel);
                 channels.remove(from);
                 channels.add(to, channel);
                 saveGuideChannelOrder(category, channels);
-                renderGuideCategoryPrograms(category, grouped, channelMap, results);
+
+                int loadedCount = Math.min(
+                        Math.min(channelRows.getChildCount(), grid.getChildCount()),
+                        guideChannelNameCells.size());
+
+                if (from < loadedCount && to < loadedCount) {
+                    // Move the existing channel cell and its programme row.
+                    View channelView = channelRows.getChildAt(from);
+                    View programmeRow = grid.getChildAt(from);
+                    View focusCell = guideChannelNameCells.get(from);
+
+                    channelRows.removeViewAt(from);
+                    grid.removeViewAt(from);
+                    guideChannelNameCells.remove(from);
+
+                    channelRows.addView(channelView, to);
+                    grid.addView(programmeRow, to);
+                    guideChannelNameCells.add(to, focusCell);
+                } else {
+                    // Keep the existing lazy-loading boundary fallback.
+                    guidePendingMoveScrollY = menuScrollY;
+                    guidePendingMoveChannelKey = guideChannelOrderKey(channel);
+                    renderGuideCategoryPrograms(category, grouped, channelMap, results);
+                }
+
                 button.requestFocus();
             });
         }
@@ -7087,7 +7110,8 @@ if (categoryPrograms == null) {
             channelCell.setLongClickable(true);
             channelCell.setOnLongClickListener(v -> {
                 showGuideChannelMoveMenu(channelCell, rowChannel, category,
-                        rowChannels, grouped, channelMap, results);
+                        rowChannels, grouped, channelMap, results,
+                        channelRows, grid);
                 return true;
             });
 
