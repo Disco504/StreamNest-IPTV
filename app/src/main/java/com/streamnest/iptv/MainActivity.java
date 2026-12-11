@@ -7344,7 +7344,26 @@ if (categoryPrograms == null) {
                         if (i == 1) {
                             labelParams.leftMargin = halfWidth;
                         }
+                        final int labelIndex = i;
                         frame.addView(channelName, labelParams);
+                        channelName.addOnLayoutChangeListener(
+                                (v, left, top, right, bottom,
+                                 oldLeft, oldTop, oldRight, oldBottom) -> {
+                            android.text.Layout textLayout =
+                                    channelName.getLayout();
+
+                            android.util.Log.d("GuideLabelDebug",
+                                    "index=" + labelIndex
+                                    + " frameWidth=" + frame.getWidth()
+                                    + " left=" + v.getLeft()
+                                    + " width=" + v.getWidth()
+                                    + " gravity=" + channelName.getGravity()
+                                    + " alignment=" + channelName.getTextAlignment()
+                                    + " lineLeft=" + (textLayout == null
+                                            ? -1 : textLayout.getLineLeft(0))
+                                    + " lineRight=" + (textLayout == null
+                                            ? -1 : textLayout.getLineRight(0)));
+                        });
                     }
                     row.addView(frame, brickParams);
                 } else {
