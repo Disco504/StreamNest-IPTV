@@ -7327,7 +7327,8 @@ if (categoryPrograms == null) {
                     labels.setOrientation(LinearLayout.HORIZONTAL);
                     for (int i = 0; i < 2; i++) {
                         TextView channelName = label(rowName, 9);
-                        channelName.setGravity(android.view.Gravity.CENTER);
+                        channelName.setGravity(android.view.Gravity.CENTER_VERTICAL
+                                | android.view.Gravity.LEFT);
                         channelName.setSingleLine(true);
                         channelName.setEllipsize(android.text.TextUtils.TruncateAt.END);
                         labels.addView(channelName, new LinearLayout.LayoutParams(
