@@ -6520,19 +6520,26 @@ public class MainActivity extends Activity {
                     .getString(playlistPreferenceKey("guide_channel_orders"), "{}"));
             JSONArray order = saved.optJSONArray(category);
             if (order == null) return;
-            ArrayList<Channel> ordered = new ArrayList<>();
+
+            Map<String, Channel> channelsByKey = new java.util.HashMap<>();
+            for (Channel channel : channels) {
+                channelsByKey.put(guideChannelOrderKey(channel), channel);
+            }
+
+            ArrayList<Channel> ordered = new ArrayList<>(channels.size());
+            java.util.HashSet<Channel> added = new java.util.HashSet<>();
+
             for (int i = 0; i < order.length(); i++) {
-                String key = order.optString(i, "");
-                for (Channel channel : channels) {
-                    if (key.equals(guideChannelOrderKey(channel)) && !ordered.contains(channel)) {
-                        ordered.add(channel);
-                        break;
-                    }
+                Channel channel = channelsByKey.get(order.optString(i, ""));
+                if (channel != null && added.add(channel)) {
+                    ordered.add(channel);
                 }
             }
+
             for (Channel channel : channels) {
-                if (!ordered.contains(channel)) ordered.add(channel);
+                if (added.add(channel)) ordered.add(channel);
             }
+
             channels.clear();
             channels.addAll(ordered);
         } catch (Exception ignored) {
