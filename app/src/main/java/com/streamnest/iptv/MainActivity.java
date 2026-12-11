@@ -7323,24 +7323,29 @@ if (categoryPrograms == null) {
                     frame.addView(brick, new android.widget.FrameLayout.LayoutParams(
                             -1, -1));
 
-                    LinearLayout labels = new LinearLayout(this);
-                    labels.setOrientation(LinearLayout.HORIZONTAL);
+                    int halfWidth = brickWidth / 2;
                     for (int i = 0; i < 2; i++) {
                         TextView channelName = label(rowName, 9);
                         channelName.setGravity(android.view.Gravity.CENTER_VERTICAL
                                 | android.view.Gravity.LEFT);
-                        channelName.setTextAlignment(android.view.View.TEXT_ALIGNMENT_VIEW_START);
+                        channelName.setTextAlignment(
+                                android.view.View.TEXT_ALIGNMENT_GRAVITY);
                         channelName.setPadding(0, 0, 0, 0);
                         channelName.setSingleLine(true);
                         channelName.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                        labels.addView(channelName, new LinearLayout.LayoutParams(
-                                0, -1, 1f));
-                    }
 
-                    android.widget.FrameLayout.LayoutParams labelParams =
-                            new android.widget.FrameLayout.LayoutParams(
-                                    -1, dp(15), android.view.Gravity.BOTTOM);
-                    frame.addView(labels, labelParams);
+                        int labelWidth = i == 0
+                                ? halfWidth : brickWidth - halfWidth;
+                        android.widget.FrameLayout.LayoutParams labelParams =
+                                new android.widget.FrameLayout.LayoutParams(
+                                        labelWidth, dp(15),
+                                        android.view.Gravity.BOTTOM
+                                                | android.view.Gravity.LEFT);
+                        if (i == 1) {
+                            labelParams.leftMargin = halfWidth;
+                        }
+                        frame.addView(channelName, labelParams);
+                    }
                     row.addView(frame, brickParams);
                 } else {
                     row.addView(brick, brickParams);
