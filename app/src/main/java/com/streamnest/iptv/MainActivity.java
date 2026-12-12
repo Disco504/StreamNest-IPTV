@@ -7325,48 +7325,6 @@ if (categoryPrograms == null) {
                     frame.addView(brick, new android.widget.FrameLayout.LayoutParams(
                             -1, -1));
 
-                    int halfWidth = brickWidth / 2;
-                    for (int i = 0; i < 2; i++) {
-                        TextView channelName = label(rowName, 9);
-                        channelName.setGravity(android.view.Gravity.CENTER_VERTICAL
-                                | android.view.Gravity.LEFT);
-                        channelName.setTextAlignment(
-                                android.view.View.TEXT_ALIGNMENT_GRAVITY);
-                        channelName.setPadding(0, 0, 0, 0);
-                        channelName.setSingleLine(true);
-                        channelName.setEllipsize(android.text.TextUtils.TruncateAt.END);
-
-                        int labelWidth = i == 0
-                                ? halfWidth : brickWidth - halfWidth;
-                        android.widget.FrameLayout.LayoutParams labelParams =
-                                new android.widget.FrameLayout.LayoutParams(
-                                        labelWidth, dp(15),
-                                        android.view.Gravity.BOTTOM
-                                                | android.view.Gravity.LEFT);
-                        if (i == 1) {
-                            labelParams.leftMargin = halfWidth;
-                        }
-                        final int labelIndex = i;
-                        frame.addView(channelName, labelParams);
-                        channelName.addOnLayoutChangeListener(
-                                (v, left, top, right, bottom,
-                                 oldLeft, oldTop, oldRight, oldBottom) -> {
-                            android.text.Layout textLayout =
-                                    channelName.getLayout();
-
-                            android.util.Log.d("GuideLabelDebug",
-                                    "index=" + labelIndex
-                                    + " frameWidth=" + frame.getWidth()
-                                    + " left=" + v.getLeft()
-                                    + " width=" + v.getWidth()
-                                    + " gravity=" + channelName.getGravity()
-                                    + " alignment=" + channelName.getTextAlignment()
-                                    + " lineLeft=" + (textLayout == null
-                                            ? -1 : textLayout.getLineLeft(0))
-                                    + " lineRight=" + (textLayout == null
-                                            ? -1 : textLayout.getLineRight(0)));
-                        });
-                    }
                     row.addView(frame, brickParams);
                 } else {
                     row.addView(brick, brickParams);
