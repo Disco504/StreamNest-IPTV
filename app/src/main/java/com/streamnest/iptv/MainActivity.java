@@ -7209,7 +7209,7 @@ if (categoryPrograms == null) {
                         TextView name = label(rowName, isPhoneLayout() ? 10 : 11);
                         name.setGravity(android.view.Gravity.CENTER_VERTICAL
                                 | android.view.Gravity.LEFT);
-                        name.setPadding(0, 0, 0, 0);
+                        name.setPadding(dp(isPhoneLayout() ? 0 : 5), 0, 0, 0);
                         if (isPhoneLayout()) {
                             name.setSingleLine(true);
                             name.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
