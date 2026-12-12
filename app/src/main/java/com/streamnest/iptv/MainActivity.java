@@ -7207,7 +7207,9 @@ if (categoryPrograms == null) {
                     hourLabels.setGravity(android.view.Gravity.CENTER);
                     for (int hour = 0; hour < 2; hour++) {
                         TextView name = label(rowName, isPhoneLayout() ? 10 : 11);
-                        name.setGravity(android.view.Gravity.CENTER);
+                        name.setGravity(android.view.Gravity.CENTER_VERTICAL
+                                | android.view.Gravity.LEFT);
+                        name.setPadding(0, 0, 0, 0);
                         if (isPhoneLayout()) {
                             name.setSingleLine(true);
                             name.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
