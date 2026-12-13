@@ -4985,6 +4985,8 @@ public class MainActivity extends Activity {
             ArrayList<Channel> loaded = new ArrayList<>();
             String failure = null;
             long refreshId = -1;
+            int[] movieCount = {-1};
+            int[] seriesCount = {-1};
 
             try {
                 String api = base + "/player_api.php?username="
@@ -5070,6 +5072,32 @@ public class MainActivity extends Activity {
                     catalogDatabase.abandonRefresh(refreshId);
                     refreshId = -1;
                 }
+
+                if (refreshExisting && !loaded.isEmpty()) {
+                    try {
+                        forEachXtreamObject(
+                                api + "&action=get_vod_streams", item -> {
+                            if (!seriesJsonString(item, "stream_id", "").isEmpty()) {
+                                movieCount[0]++;
+                            }
+                        });
+                    } catch (Exception countError) {
+                        android.util.Log.w("StreamNest",
+                                "Could not count movies", countError);
+                    }
+
+                    try {
+                        forEachXtreamObject(
+                                api + "&action=get_series", item -> {
+                            if (!seriesJsonString(item, "series_id", "").isEmpty()) {
+                                seriesCount[0]++;
+                            }
+                        });
+                    } catch (Exception countError) {
+                        android.util.Log.w("StreamNest",
+                                "Could not count series", countError);
+                    }
+                }
             } catch (Exception e) {
                 android.util.Log.e("StreamNest",
                         "Xtream connection failed", e);
@@ -5085,6 +5113,9 @@ public class MainActivity extends Activity {
             }
 
             final String error = failure;
+            final int movieTotal = movieCount[0];
+            final int seriesTotal = seriesCount[0];
+
             runOnUiThread(() -> {
                 boolean keepExisting = !refreshExisting && !launchAfterLoad && !channels.isEmpty();
 
@@ -5108,9 +5139,20 @@ public class MainActivity extends Activity {
                     } else if (refreshExisting && showingTvGuide) {
                         refreshGuideChannels();
                     }
-                    Toast.makeText(this,
+                    String updateMessage =
                             (refreshExisting ? "Updated " : "Loaded ")
-                                    + channels.size() + " live channels",
+                                    + channels.size() + " live channels";
+
+                    if (refreshExisting) {
+                        updateMessage = "Playlist updated\n"
+                                + "Live TV: " + channels.size() + " channels\n"
+                                + "Movies: " + (movieTotal >= 0
+                                        ? String.valueOf(movieTotal) : "Unavailable") + "\n"
+                                + "TV Series: " + (seriesTotal >= 0
+                                        ? String.valueOf(seriesTotal) : "Unavailable");
+                    }
+
+                    Toast.makeText(this, updateMessage,
                             Toast.LENGTH_LONG).show();
                 }
             });
