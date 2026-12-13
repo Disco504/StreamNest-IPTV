@@ -182,6 +182,14 @@ public class MainActivity extends Activity {
     private final ArrayList<View> guideChannelNameCells = new ArrayList<>();
     private View guideGridReturnFocus;
 
+    // TV reorder mode: movement is confirmed with OK or reverted with BACK.
+    private boolean guideReorderMoveActive = false;
+    private boolean guideReorderBackConsumed = false;
+    private Runnable guideReorderMoveUp;
+    private Runnable guideReorderMoveDown;
+    private Runnable guideReorderMoveCancel;
+    private Runnable guideReorderMoveConfirm;
+
 
     private static class PlaylistProfile {
         String id;
@@ -817,6 +825,39 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (guideReorderBackConsumed
+                && event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                guideReorderBackConsumed = false;
+            }
+            return true;
+        }
+        if (guideReorderMoveActive) {
+            int moveKey = event.getKeyCode();
+            if (moveKey == android.view.KeyEvent.KEYCODE_BACK
+                    && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                guideReorderBackConsumed = true;
+                if (guideReorderMoveCancel != null) guideReorderMoveCancel.run();
+                return true;
+            }
+            if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                if (moveKey == android.view.KeyEvent.KEYCODE_DPAD_UP) {
+                    if (guideReorderMoveUp != null) guideReorderMoveUp.run();
+                    return true;
+                }
+                if (moveKey == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (guideReorderMoveDown != null) guideReorderMoveDown.run();
+                    return true;
+                }
+                if (moveKey == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                        || moveKey == android.view.KeyEvent.KEYCODE_ENTER
+                        || moveKey == android.view.KeyEvent.KEYCODE_NUMPAD_ENTER) {
+                    if (guideReorderMoveConfirm != null) guideReorderMoveConfirm.run();
+                    return true;
+                }
+            }
+            if (moveKey == android.view.KeyEvent.KEYCODE_BACK) return true;
+        }
         if (event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK) {
             if (guideBackLongPressHandled) {
                 if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
@@ -1037,6 +1078,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (guideReorderMoveActive) {
+            if (guideReorderMoveCancel != null) guideReorderMoveCancel.run();
+            return;
+        }
         if (showingMovieDetails) {
             showingMovieDetails = false;
             if (movieGridScreen != null) {
@@ -6488,7 +6533,150 @@ public class MainActivity extends Activity {
         panel.getChildAt(1).requestFocus();
     }
 
+
+    private void showTvCategoryMoveMenu(TextView item, LinearLayout list,
+            ScrollView scroll, String key, int fixedCount) {
+        final int originalIndex = list.indexOfChild(item);
+        if (originalIndex < fixedCount) return;
+        final int originalScreenY = guideFocusScreenCenterY(item);
+
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(12), dp(10), dp(12), dp(10));
+        panel.setBackgroundColor(NAVY);
+
+        TextView heading = label("CATEGORY ORDER", 15);
+        heading.setGravity(android.view.Gravity.CENTER);
+        heading.setTextColor(Color.WHITE);
+        heading.setPadding(0, dp(4), 0, dp(10));
+        panel.addView(heading);
+
+        String[] actions = {"Move", "Move to top"};
+        for (int i = 0; i < actions.length; i++) {
+            final int action = i;
+            TextView button = label(actions[i], 16);
+            button.setTextColor(Color.WHITE);
+            button.setGravity(android.view.Gravity.CENTER);
+            button.setFocusable(true);
+            button.setClickable(true);
+            button.setPadding(dp(12), dp(5), dp(12), dp(5));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(48));
+            params.setMargins(0, dp(3), 0, dp(3));
+            panel.addView(button, params);
+            button.setOnFocusChangeListener((v, focused) -> {
+                android.graphics.drawable.GradientDrawable bg =
+                        new android.graphics.drawable.GradientDrawable();
+                bg.setColor(focused ? BLUE : PANEL);
+                bg.setCornerRadius(dp(5));
+                bg.setStroke(dp(1), focused ? 0xFF55A5FF : BLUE);
+                v.setBackground(bg);
+            });
+            button.setOnClickListener(v -> {
+                if (action == 1) {
+                    int current = list.indexOfChild(item);
+                    if (current >= fixedCount && current != fixedCount) {
+                        list.removeView(item);
+                        list.addView(item, fixedCount);
+                        saveCategoryOrder(list, key, fixedCount);
+                    }
+                    restoreGuideFocusAtScreenY(item, scroll, originalScreenY);
+                    dialog.dismiss();
+                    return;
+                }
+
+                dialog.dismiss();
+                startTvCategoryMoveMode(item, list, scroll, key,
+                        fixedCount, originalIndex, originalScreenY);
+            });
+        }
+
+        dialog.setContentView(panel);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(false);
+        dialog.setOnDismissListener(d -> {
+            if (!guideReorderMoveActive) item.requestFocus();
+        });
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(
+                    android.R.color.transparent);
+            dialog.getWindow().setLayout(dp(230),
+                    android.view.WindowManager.LayoutParams.WRAP_CONTENT);
+        }
+        panel.getChildAt(1).requestFocus();
+    }
+
+    private void startTvCategoryMoveMode(TextView item, LinearLayout list,
+            ScrollView scroll, String key, int fixedCount,
+            int originalIndex, int originalScreenY) {
+        guideReorderMoveActive = true;
+
+        Runnable focusItem = () -> {
+            item.requestFocus();
+            item.post(() -> {
+                item.requestRectangleOnScreen(
+                        new android.graphics.Rect(0, 0, item.getWidth(), item.getHeight()),
+                        false);
+                if (scroll != null) {
+                    scroll.post(() -> restoreGuideFocusAtScreenY(
+                            item, scroll, originalScreenY));
+                }
+            });
+        };
+
+        Runnable moveBy = () -> { };
+        guideReorderMoveUp = () -> {
+            int current = list.indexOfChild(item);
+            if (current > fixedCount) {
+                list.removeView(item);
+                list.addView(item, current - 1);
+            }
+            focusItem.run();
+        };
+        guideReorderMoveDown = () -> {
+            int current = list.indexOfChild(item);
+            if (current >= fixedCount && current < list.getChildCount() - 1) {
+                list.removeView(item);
+                list.addView(item, current + 1);
+            }
+            focusItem.run();
+        };
+        guideReorderMoveConfirm = () -> {
+            saveCategoryOrder(list, key, fixedCount);
+            clearTvReorderMoveMode();
+            focusItem.run();
+        };
+        guideReorderMoveCancel = () -> {
+            int current = list.indexOfChild(item);
+            if (current >= 0 && originalIndex >= fixedCount
+                    && originalIndex < list.getChildCount()) {
+                list.removeView(item);
+                list.addView(item, originalIndex);
+            }
+            clearTvReorderMoveMode();
+            restoreGuideFocusAtScreenY(item, scroll, originalScreenY);
+        };
+
+        focusItem.run();
+        Toast.makeText(this, "Use UP/DOWN to move, OK to save, BACK to cancel",
+                Toast.LENGTH_LONG).show();
+    }
+
+    private void clearTvReorderMoveMode() {
+        guideReorderMoveActive = false;
+        guideReorderMoveUp = null;
+        guideReorderMoveDown = null;
+        guideReorderMoveCancel = null;
+        guideReorderMoveConfirm = null;
+    }
+
     private void showCategoryMoveMenu(TextView item, LinearLayout list, ScrollView scroll, String key, int fixedCount) {
+        if (isTelevisionDevice()) {
+            showTvCategoryMoveMenu(item, list, scroll, key, fixedCount);
+            return;
+        }
         int from = list.indexOfChild(item);
         if (from < fixedCount) return;
         final int savedScrollY = scroll.getScrollY();
