@@ -1020,12 +1020,13 @@ public class MainActivity extends Activity {
 }
         }
 
-        if (!isTelevisionDevice()
-                && showingTvGuide
+        if (showingTvGuide
                 && event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK
                 && event.getAction() == android.view.KeyEvent.ACTION_DOWN
                 && event.isLongPress()
-                && guidePreviewChannel != null) {
+                && guidePreviewChannel != null
+                && guidePreviewChannel.url != null
+                && !guidePreviewChannel.url.trim().isEmpty()) {
             guideBackLongPressHandled = true;
             playChannel(guidePreviewChannel);
             return true;
@@ -7980,7 +7981,9 @@ if (categoryPrograms == null) {
             return;
         }
 
-        if (channel.url.equals(guideLastOkChannelUrl)) {
+        if (guidePreviewChannel != null
+                && guidePreviewChannel.url != null
+                && channel.url.equals(guidePreviewChannel.url)) {
             guideLastOkChannelUrl = "";
             playChannel(channel);
             return;
