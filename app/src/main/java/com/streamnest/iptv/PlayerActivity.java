@@ -908,7 +908,13 @@ public class PlayerActivity extends Activity {
                 && (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_ESCAPE)) {
             if (event.getAction() == KeyEvent.ACTION_DOWN
                     || event.getAction() == KeyEvent.ACTION_UP) {
-                if (event.getAction() == KeyEvent.ACTION_UP) finish();
+                if (event.getAction() == KeyEvent.ACTION_UP) {
+                    getSharedPreferences("streamnest_player_state", MODE_PRIVATE)
+                            .edit()
+                            .putBoolean("return_to_tv_guide", true)
+                            .apply();
+                    finish();
+                }
                 return true;
             }
         }

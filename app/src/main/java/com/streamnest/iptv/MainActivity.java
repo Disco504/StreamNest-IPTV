@@ -1168,6 +1168,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+
+        android.content.SharedPreferences guideReturnPrefs =
+                getSharedPreferences("streamnest_player_state", MODE_PRIVATE);
+        if (guideReturnPrefs.getBoolean("return_to_tv_guide", false)) {
+            guideReturnPrefs.edit().putBoolean("return_to_tv_guide", false).apply();
+            showTvGuideFromMenu();
+        }
+
         if (startupPlayerLaunched) {
             removeStartupCover();
             startupPlayerLaunched = false;
