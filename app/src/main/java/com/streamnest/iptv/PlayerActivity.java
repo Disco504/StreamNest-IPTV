@@ -918,14 +918,6 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (!isFinishing() && getIntent().getBooleanExtra("is_live_stream", true)) {
-            if (player != null && playerListener != null) {
-                player.removeListener(playerListener);
-                playerListener = null;
-            }
-            PlaybackManager.get(this).release();
-            player = null;
-        }
     }
 
     @Override
