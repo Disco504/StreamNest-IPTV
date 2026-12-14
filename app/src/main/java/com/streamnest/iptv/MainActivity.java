@@ -2689,6 +2689,32 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void playChannelExternal(Channel channel) {
+        if (channel == null || channel.url == null || channel.url.trim().isEmpty()) return;
+        try {
+            Uri streamUri = Uri.parse(channel.url);
+            String path = streamUri.getLastPathSegment();
+            String extension = "";
+            if (path != null) {
+                int dot = path.lastIndexOf('.');
+                if (dot >= 0 && dot < path.length() - 1) {
+                    extension = path.substring(dot + 1).toLowerCase(Locale.ROOT);
+                }
+            }
+            String mimeType = android.webkit.MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(extension);
+            if (mimeType == null || !mimeType.startsWith("video/")) {
+                mimeType = "video/*";
+            }
+            Intent intent = new Intent(Intent.ACTION_VIEW);
+            intent.setDataAndType(streamUri, mimeType);
+            startActivity(Intent.createChooser(intent, "Play channel with"));
+        } catch (Exception e) {
+            Toast.makeText(this, "No compatible external player found.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void showSeries() {
         if (isTelevisionDevice()) {
             showTvSeries();
@@ -6815,12 +6841,15 @@ public class MainActivity extends Activity {
                 ? ((ScrollView) parent).getScrollY() : 0;
 
         final int[] movedChannelScreenY = {-1};
+        final boolean tv = isTelevisionDevice();
+        final ScrollView guideScroll = parent instanceof ScrollView
+                ? (ScrollView) parent : null;
 
         android.app.Dialog dialog = new android.app.Dialog(this);
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(12), dp(10), dp(12), dp(10));
-        panel.setBackgroundColor(PANEL);
+        panel.setBackgroundColor(tv ? NAVY : PANEL);
 
         TextView heading = label("CHANNEL ORDER", 15);
         heading.setGravity(android.view.Gravity.CENTER);
@@ -6828,15 +6857,19 @@ public class MainActivity extends Activity {
         heading.setPadding(0, dp(4), 0, dp(10));
         panel.addView(heading);
 
-        String[] actions = {"↑", "↓", "⇧", "⇩",
-                favorites.contains(channel.url) ? "★" : "☆"};
-        String[] descriptions = {"Move Up", "Move Down",
-                "Move to Top", "Move to Bottom",
-                favorites.contains(channel.url) ? "Remove from Favorites" : "Add to Favorites"};
-
+        String favoriteAction = favorites.contains(channel.url)
+                ? "Remove from Favorites" : "Add to Favorites";
+        String[] actions = tv
+                ? new String[] {"Move", "Move to top", favoriteAction, "Play in external"}
+                : new String[] {"↑", "↓", "⇧", "⇩",
+                        favorites.contains(channel.url) ? "★" : "☆"};
+        String[] descriptions = tv
+                ? new String[] {"Move", "Move to Top", favoriteAction, "Play in external"}
+                : new String[] {"Move Up", "Move Down", "Move to Top",
+                        "Move to Bottom", favoriteAction};
         for (int i = 0; i < actions.length; i++) {
             final int actionIndex = i;
-            TextView button = label(actions[i], 29);
+            TextView button = label(actions[i], tv ? 16 : 29);
             button.setTextColor(Color.WHITE);
             button.setGravity(android.view.Gravity.CENTER);
             button.setFocusable(true);
@@ -6845,21 +6878,28 @@ public class MainActivity extends Activity {
             button.setPadding(dp(12), dp(5), dp(12), dp(5));
 
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, dp(52));
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(tv ? 48 : 52));
             params.setMargins(0, dp(3), 0, dp(3));
             panel.addView(button, params);
 
             button.setOnFocusChangeListener((v, focused) -> {
                 android.graphics.drawable.GradientDrawable bg =
                         new android.graphics.drawable.GradientDrawable();
-                bg.setColor(focused ? BLUE : 0xFF26364F);
+                bg.setColor(focused ? BLUE : (tv ? PANEL : 0xFF26364F));
                 bg.setCornerRadius(dp(5));
-                bg.setStroke(dp(1), focused ? Color.WHITE : 0xFF667788);
+                bg.setStroke(dp(1), focused
+                        ? (tv ? 0xFF55A5FF : Color.WHITE)
+                        : (tv ? BLUE : 0xFF667788));
                 v.setBackground(bg);
             });
 
             button.setOnClickListener(v -> {
-                if (actionIndex == 4) {
+                if (tv && actionIndex == 3) {
+                    dialog.dismiss();
+                    playChannelExternal(channel);
+                    return;
+                }
+                if ((!tv && actionIndex == 4) || (tv && actionIndex == 2)) {
                     boolean removing = favorites.contains(channel.url);
                     if (channel.url == null) return;
 
@@ -6914,7 +6954,9 @@ public class MainActivity extends Activity {
                         }
                     }
 
-                    button.setText(removing ? "☆" : "★");
+                    button.setText(tv
+                        ? (removing ? "Add to Favorites" : "Remove from Favorites")
+                        : (removing ? "☆" : "★"));
                     button.setContentDescription(removing
                             ? "Add to Favorites" : "Remove from Favorites");
 
@@ -6927,6 +6969,38 @@ public class MainActivity extends Activity {
                     Toast.makeText(this,
                             removing ? "Removed from Favorites" : "Added to Favorites",
                             Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                if (tv) {
+                    int current = channels.indexOf(channel);
+                    int loaded = Math.min(
+                            Math.min(channelRows.getChildCount(), grid.getChildCount()),
+                            guideChannelNameCells.size());
+                    if (current < 0 || current >= loaded) return;
+
+                    View selectedCell = guideChannelNameCells.get(current);
+                    int screenY = guideFocusScreenCenterY(selectedCell);
+
+                    if (actionIndex == 0) {
+                        movedChannelScreenY[0] = screenY;
+                        dialog.dismiss();
+                        startTvGuideChannelMoveMode(channel, channels,
+                                channelRows, grid, category, guideScroll,
+                                current, screenY);
+                        return;
+                    }
+
+                    if (actionIndex == 1) {
+                        if (current > 0) {
+                            movedChannelScreenY[0] = screenY;
+                            moveGuideChannelToIndex(channel, channels,
+                                    channelRows, grid, 0);
+                            saveGuideChannelOrder(category, channels);
+                        }
+                        dialog.dismiss();
+                        return;
+                    }
                     return;
                 }
 
@@ -6984,6 +7058,7 @@ public class MainActivity extends Activity {
         dialog.setCancelable(true);
         dialog.setCanceledOnTouchOutside(false);
         dialog.setOnDismissListener(d -> {
+            if (guideReorderMoveActive) return;
             for (View cell : guideChannelNameCells) {
                 if (cell.getTag() == channel) {
                     restoreGuideFocusAtScreenY(
@@ -7004,6 +7079,100 @@ public class MainActivity extends Activity {
         }
 
         panel.getChildAt(1).requestFocus();
+    }
+
+    private void moveGuideChannelToIndex(Channel channel,
+            ArrayList<Channel> channels, LinearLayout channelRows,
+            LinearLayout grid, int target) {
+        int from = channels.indexOf(channel);
+        int loaded = Math.min(
+                Math.min(channelRows.getChildCount(), grid.getChildCount()),
+                guideChannelNameCells.size());
+        if (from < 0 || from >= loaded || target < 0
+                || target >= loaded || from == target) return;
+
+        Channel moved = channels.remove(from);
+        channels.add(target, moved);
+
+        View channelView = channelRows.getChildAt(from);
+        View programmeRow = grid.getChildAt(from);
+        View focusCell = guideChannelNameCells.get(from);
+
+        channelRows.removeViewAt(from);
+        grid.removeViewAt(from);
+        guideChannelNameCells.remove(from);
+
+        channelRows.addView(channelView, target);
+        grid.addView(programmeRow, target);
+        guideChannelNameCells.add(target, focusCell);
+    }
+
+    private void startTvGuideChannelMoveMode(Channel channel,
+            ArrayList<Channel> channels, LinearLayout channelRows,
+            LinearLayout grid, String category, ScrollView scroll,
+            int originalIndex, int originalScreenY) {
+        guideReorderMoveActive = true;
+
+        Runnable focusChannel = () -> {
+            int index = channels.indexOf(channel);
+            if (index < 0 || index >= guideChannelNameCells.size()) return;
+            View cell = guideChannelNameCells.get(index);
+            cell.requestFocus();
+            cell.post(() -> {
+                cell.requestRectangleOnScreen(
+                        new android.graphics.Rect(0, 0,
+                                cell.getWidth(), cell.getHeight()), false);
+                if (scroll != null) {
+                    scroll.post(() -> restoreGuideFocusAtScreenY(
+                            cell, scroll, originalScreenY));
+                }
+            });
+        };
+
+        guideReorderMoveUp = () -> {
+            int current = channels.indexOf(channel);
+            if (current > 0) {
+                moveGuideChannelToIndex(channel, channels,
+                        channelRows, grid, current - 1);
+            }
+            focusChannel.run();
+        };
+
+        guideReorderMoveDown = () -> {
+            int current = channels.indexOf(channel);
+            int loaded = Math.min(
+                    Math.min(channelRows.getChildCount(), grid.getChildCount()),
+                    guideChannelNameCells.size());
+            if (current >= 0 && current < loaded - 1) {
+                moveGuideChannelToIndex(channel, channels,
+                        channelRows, grid, current + 1);
+            }
+            focusChannel.run();
+        };
+
+        guideReorderMoveConfirm = () -> {
+            saveGuideChannelOrder(category, channels);
+            clearTvReorderMoveMode();
+            focusChannel.run();
+            Toast.makeText(this, "Channel order saved",
+                    Toast.LENGTH_SHORT).show();
+        };
+
+        guideReorderMoveCancel = () -> {
+            int current = channels.indexOf(channel);
+            if (current >= 0 && originalIndex >= 0) {
+                moveGuideChannelToIndex(channel, channels,
+                        channelRows, grid, originalIndex);
+            }
+            clearTvReorderMoveMode();
+            focusChannel.run();
+            Toast.makeText(this, "Channel move cancelled",
+                    Toast.LENGTH_SHORT).show();
+        };
+
+        focusChannel.run();
+        Toast.makeText(this, "Use UP/DOWN to move, OK to save, BACK to cancel",
+                Toast.LENGTH_LONG).show();
     }
 
     private void updateGuideCategoryItemStyle(View view) {
