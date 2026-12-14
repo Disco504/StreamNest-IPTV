@@ -2692,6 +2692,15 @@ public class MainActivity extends Activity {
     private void playChannelExternal(Channel channel) {
         if (channel == null || channel.url == null || channel.url.trim().isEmpty()) return;
         try {
+            if (isTelevisionDevice()) {
+                ExoPlayer livePlayer = PlaybackManager.get(this).getPlayer();
+                if (livePlayer != null) {
+                    livePlayer.setVolume(0f);
+                    livePlayer.stop();
+                    livePlayer.clearMediaItems();
+                }
+            }
+
             Uri streamUri = Uri.parse(channel.url);
             String path = streamUri.getLastPathSegment();
             String extension = "";
