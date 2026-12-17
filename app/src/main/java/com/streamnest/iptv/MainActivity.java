@@ -7949,6 +7949,11 @@ if (categoryPrograms == null) {
         timelineScroller[0] = new Runnable() {
             @Override
             public void run() {
+                if (isTelevisionDevice()
+                        && renderGeneration != guideRenderGeneration) {
+                    return;
+                }
+
                 long now = System.currentTimeMillis();
                 channelHeader.setText(dateTimeLabel.format(new Date(now)));
                 long infoMinute = now / 60000L;
@@ -7976,8 +7981,14 @@ if (categoryPrograms == null) {
                         && horizontalScroll.getWidth() > 0
                         && horizontalScroll.getChildAt(0).getWidth() > 0) {
                     int targetX = dp(windowIndex * 120 * pixelsPerMinute);
-                    int contentWidth =
-                            horizontalScroll.getChildAt(0).getWidth();
+                    int contentWidth;
+                    if (isTelevisionDevice()
+                            && headerScroll.getChildCount() > 0) {
+                        contentWidth = headerScroll.getChildAt(0).getWidth();
+                    } else {
+                        contentWidth =
+                                horizontalScroll.getChildAt(0).getWidth();
+                    }
                     int maxScroll = Math.max(
                             0, contentWidth - horizontalScroll.getWidth());
                     horizontalScroll.scrollTo(
