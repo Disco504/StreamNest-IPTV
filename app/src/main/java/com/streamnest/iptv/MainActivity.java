@@ -7305,8 +7305,17 @@ public class MainActivity extends Activity {
                 return true;
             });
             item.setSelected(false);
-            item.setOnFocusChangeListener((v, focused) ->
-                    updateGuideCategoryItemStyle(v));
+            item.setOnFocusChangeListener((v, focused) -> {
+                if (isTelevisionDevice() && focused) {
+                    for (int i = 0; i < categoryList.getChildCount(); i++) {
+                        View child = categoryList.getChildAt(i);
+                        child.setSelected(child == v);
+                        updateGuideCategoryItemStyle(child);
+                    }
+                } else {
+                    updateGuideCategoryItemStyle(v);
+                }
+            });
             item.setOnClickListener(v -> {
                 for (int i = 0; i < categoryList.getChildCount(); i++) {
                     android.view.View child = categoryList.getChildAt(i);
