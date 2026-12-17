@@ -755,6 +755,48 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    private boolean moveGuideCategoryFocus(View focused, int key) {
+        if (!isTelevisionDevice()
+                || !showingTvGuide
+                || focused == null
+                || guideCategoryScrollView == null
+                || guideCategoryScrollView.getVisibility() != View.VISIBLE
+                || !(guideCategoryScrollView.getChildAt(0) instanceof LinearLayout)) {
+            return false;
+        }
+
+        LinearLayout items =
+                (LinearLayout) guideCategoryScrollView.getChildAt(0);
+
+        if (focused.getParent() != items) return false;
+
+        int direction = key == android.view.KeyEvent.KEYCODE_DPAD_UP ? -1 : 1;
+        int currentIndex = items.indexOfChild(focused);
+
+        if (currentIndex < 0) return false;
+
+        for (int i = currentIndex + direction;
+                i >= 0 && i < items.getChildCount();
+                i += direction) {
+            View target = items.getChildAt(i);
+
+            if (target.getVisibility() != View.VISIBLE || !target.isFocusable()) {
+                continue;
+            }
+
+            target.requestFocus();
+            target.post(() -> {
+                android.graphics.Rect rect = new android.graphics.Rect(
+                        0, 0, target.getWidth(), target.getHeight());
+                target.requestRectangleOnScreen(rect, true);
+            });
+            return true;
+        }
+
+        // Keep focus inside the category list at either end.
+        return true;
+    }
+
     private boolean moveGuideVerticalFocus(View focused, int key) {
         if (focused == null || guideChannelNameCells.isEmpty()) return false;
 
@@ -895,6 +937,7 @@ public class MainActivity extends Activity {
                 }
             }
 
+            if (moveGuideCategoryFocus(focused, key)) return true;
             if (moveGuideVerticalFocus(focused, key)) return true;
         }
 
