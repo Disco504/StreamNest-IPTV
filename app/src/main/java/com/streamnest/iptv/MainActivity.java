@@ -5730,7 +5730,8 @@ public class MainActivity extends Activity {
     private TextView guidePreviewProgramInfoView;
     private ArrayList<EpgProgram> guidePrograms = new ArrayList<>();
 
-    private static class EpgProgram {
+    private java.util.HashMap<String, ArrayList<EpgProgram>> guideProgramsByChannel = new java.util.HashMap<>();
+private static class EpgProgram {
         String channelId;
         String title;
         String description;
@@ -6041,14 +6042,16 @@ public class MainActivity extends Activity {
                         pool.shutdownNow();
                     }
                     final ArrayList<EpgProgram> loaded = programs;
-                    android.util.Log.i("StreamNestTiming",
+                    final java.util.HashMap<String, ArrayList<EpgProgram>> loadedIndex = buildGuideProgramIndex(loaded);
+android.util.Log.i("StreamNestTiming",
                             "Xtream EPG download END: programs=" + loaded.size()
                                     + ", elapsedMs="
                                     + (System.currentTimeMillis() - epgStartTime));
                     runOnUiThread(() -> {
                         final long renderStartTime = System.currentTimeMillis();
                         guidePrograms = loaded;
-                        updateGuidePreviewProgramInfo(guidePreviewChannel);
+                        guideProgramsByChannel = loadedIndex;
+updateGuidePreviewProgramInfo(guidePreviewChannel);
                         renderGuidePrograms(loaded, channelMap, status, categoryList, results);
                         android.util.Log.i("StreamNestTiming",
                                 "Xtream guide render END: elapsedMs="
@@ -6084,9 +6087,11 @@ public class MainActivity extends Activity {
                 }
 
                 final ArrayList<EpgProgram> loaded = merged;
-                runOnUiThread(() -> {
+                final java.util.HashMap<String, ArrayList<EpgProgram>> loadedIndex = buildGuideProgramIndex(loaded);
+runOnUiThread(() -> {
                     guidePrograms = loaded;
-                    updateGuidePreviewProgramInfo(guidePreviewChannel);
+                    guideProgramsByChannel = loadedIndex;
+updateGuidePreviewProgramInfo(guidePreviewChannel);
                     renderGuidePrograms(
                             loaded, channelMap, status, categoryList, results);
                     startupGuidePending = false;
@@ -8391,6 +8396,26 @@ if (categoryPrograms == null) {
         });
     }
 
+
+    private java.util.HashMap<String, ArrayList<EpgProgram>> buildGuideProgramIndex(
+            ArrayList<EpgProgram> programs) {
+        java.util.HashMap<String, ArrayList<EpgProgram>> index =
+                new java.util.HashMap<>();
+
+        if (programs == null) return index;
+
+        for (EpgProgram program : programs) {
+            if (program == null || program.channelId == null) continue;
+
+            String id = normalizeEpgId(program.channelId);
+            if (id.isEmpty()) continue;
+
+            index.computeIfAbsent(id, key -> new ArrayList<>()).add(program);
+        }
+
+        return index;
+    }
+
     private void updateGuidePreviewProgramInfo(Channel channel) {
         if (channel == null || guidePreviewProgramInfoView == null) return;
 
@@ -8415,9 +8440,9 @@ if (categoryPrograms == null) {
         String channelId = channel.tvgId == null
                 ? "" : normalizeEpgId(channel.tvgId);
 
-        if (!channelId.isEmpty()) {
-            for (EpgProgram program : guidePrograms) {
-                if (!channelId.equals(normalizeEpgId(program.channelId))) continue;
+        ArrayList<EpgProgram> channelPrograms = guideProgramsByChannel.get(channelId);
+        if (channelPrograms != null) {
+            for (EpgProgram program : channelPrograms) {
                 if (program.startMillis <= now && program.stopMillis > now) {
                     current = program;
                 }
@@ -8628,10 +8653,10 @@ private void playChannel(Channel channel) {
         String programDescription = "";
         String channelId = channel.tvgId == null ? "" : normalizeEpgId(channel.tvgId);
         long now = System.currentTimeMillis();
-        if (!channelId.isEmpty()) {
-            for (EpgProgram program : guidePrograms) {
-                if (channelId.equals(normalizeEpgId(program.channelId))
-                        && program.startMillis <= now && program.stopMillis > now) {
+        ArrayList<EpgProgram> channelPrograms = guideProgramsByChannel.get(channelId);
+        if (channelPrograms != null) {
+            for (EpgProgram program : channelPrograms) {
+                if (program.startMillis <= now && program.stopMillis > now) {
                     programTitle = program.title == null ? "" : program.title;
                     programDescription = program.description == null ? "" : program.description;
                     break;
