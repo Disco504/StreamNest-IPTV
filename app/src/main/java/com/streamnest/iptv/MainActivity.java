@@ -119,6 +119,7 @@ public class MainActivity extends Activity {
     private boolean startupPlayerLaunched = false;
     private boolean restoreBackgroundLiveAfterVod = false;
     private boolean guideBackLongPressHandled = false;
+    private boolean launchingPlayerActivity = false;
     private ScrollView guideCategoryScrollView;
     private ScrollView guideMainMenuScroll;
     private boolean showingTvVod = false;
@@ -1197,13 +1198,8 @@ public class MainActivity extends Activity {
             if (isTelevisionDevice()) {
                 if (guideMainMenuScroll != null
                         && guideMainMenuScroll.getVisibility() == View.VISIBLE) {
-                    if (guidePreviewChannel != null
-                            && guidePreviewChannel.url != null
-                            && !guidePreviewChannel.url.trim().isEmpty()) {
-                        playChannel(guidePreviewChannel);
-                    } else {
-                        super.onBackPressed();
-                    }
+                    finish();
+                    overridePendingTransition(0, 0);
                 } else if (guideCategoryScrollView.getVisibility() == View.VISIBLE) {
                     guideCategoryScrollView.setVisibility(View.GONE);
                     if (guideMainMenuScroll != null) {
@@ -1254,14 +1250,26 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (isTelevisionDevice()
+                && !launchingPlayerActivity
+                && (showingTvGuide || showingLiveTv)) {
+            ExoPlayer activePlayer = PlaybackManager.get(this).getPlayer();
+            if (activePlayer != null) activePlayer.pause();
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        launchingPlayerActivity = false;
 
         android.content.SharedPreferences guideReturnPrefs =
                 getSharedPreferences("streamnest_player_state", MODE_PRIVATE);
         if (guideReturnPrefs.getBoolean("return_to_tv_guide", false)) {
             guideReturnPrefs.edit().putBoolean("return_to_tv_guide", false).apply();
-            showTvGuideFromMenu();
+            showTvGuideFromMenu(false);
         }
 
         if (startupPlayerLaunched) {
@@ -1316,6 +1324,7 @@ public class MainActivity extends Activity {
                 if (playbackManager.getPlayer() != null) {
                     playbackManager.attach(previewPlayerView);
                     playbackManager.getPlayer().setVolume(1f);
+                    playbackManager.getPlayer().play();
                 } else {
                     restoreBackgroundLivePlayback(false);
                 }
@@ -5739,6 +5748,10 @@ public class MainActivity extends Activity {
     }
 
     private void showTvGuideFromMenu() {
+        showTvGuideFromMenu(true);
+    }
+
+    private void showTvGuideFromMenu(boolean attachPlayer) {
         if (isTelevisionDevice() && tvGuideScreen != null && !channels.isEmpty()) {
             screen = tvGuideScreen;
             showingLiveTv = false;
@@ -5750,7 +5763,7 @@ public class MainActivity extends Activity {
 
             setContentView(screen);
 
-            if (previewPlayerView != null) {
+            if (attachPlayer && previewPlayerView != null) {
                 PlaybackManager playbackManager = PlaybackManager.get(this);
                 if (playbackManager.getPlayer() != null) {
                         playbackManager.attach(previewPlayerView);
@@ -8631,6 +8644,8 @@ private void playChannel(Channel channel) {
         intent.putExtra("is_live_stream", true);
         intent.putExtra("show_on_screen_clock",
                 getPreferences(MODE_PRIVATE).getBoolean("show_on_screen_clock", true));
+        launchingPlayerActivity = true;
         startActivity(intent);
+        overridePendingTransition(0, 0);
     }
 }

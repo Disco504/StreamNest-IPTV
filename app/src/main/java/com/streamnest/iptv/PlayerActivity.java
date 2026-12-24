@@ -914,6 +914,7 @@ public class PlayerActivity extends Activity {
                             .putBoolean("return_to_tv_guide", true)
                             .apply();
                     finish();
+                    overridePendingTransition(0, 0);
                 }
                 return true;
             }
@@ -924,6 +925,7 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onUserLeaveHint() {
         super.onUserLeaveHint();
+        if (player != null) player.pause();
     }
 
     @Override
