@@ -179,7 +179,7 @@ public class MainActivity extends Activity {
     private Runnable guideAppendMoreRows;
     private String guidePendingMoveChannelKey = "";
     private int guidePendingMoveScrollY = -1;
-    private static final int GUIDE_CHANNEL_BATCH_SIZE = 40;
+    private static final int GUIDE_CHANNEL_BATCH_SIZE = 20;
     private final ArrayList<View> guideChannelNameCells = new ArrayList<>();
     private View guideGridReturnFocus;
 
@@ -7575,7 +7575,7 @@ if (categoryPrograms == null) {
                 .getString("last_channel_url", "");
         final View[] lastWatchedRow = {null};
         final ScrollView[] rowScrollRef = new ScrollView[1];
-        final boolean[] lastWatchedScrollScheduled = {false};
+
         final int[] nextGuideRow = {0};
         final int guideBatchSize = isTelevisionDevice()
                 ? GUIDE_CHANNEL_BATCH_SIZE : Math.max(1, rowChannels.size());
@@ -7588,8 +7588,6 @@ if (categoryPrograms == null) {
                 Channel rowChannel = rowChannels.get(nextGuideRow[0]++);
 
             ArrayList<EpgProgram> programs = byChannel.get(rowChannel);
-            Collections.sort(programs, Comparator.comparingLong(
-                    program -> program.startMillis));
 
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -7853,19 +7851,7 @@ if (categoryPrograms == null) {
             }
             guideAppendMoreRows = nextGuideRow[0] < rowChannels.size()
                     ? appendGuideRows[0] : null;
-            if (!isPhoneLayout() && lastWatchedRow[0] != null
-                    && rowScrollRef[0] != null
-                    && rowScrollRef[0].isAttachedToWindow()
-                    && !lastWatchedScrollScheduled[0]
-                    && guidePendingMoveChannelKey.isEmpty()) {
-                lastWatchedScrollScheduled[0] = true;
-                rowScrollRef[0].post(() -> {
-                  int targetY = lastWatchedRow[0].getTop()
-                          + lastWatchedRow[0].getHeight() / 2
-                          - rowScrollRef[0].getHeight() / 2;
-                  rowScrollRef[0].scrollTo(0, Math.max(0, targetY));
-              });
-            }
+
         };
         guideAppendMoreRows = appendGuideRows[0];
         appendGuideRows[0].run();
@@ -7887,8 +7873,6 @@ if (categoryPrograms == null) {
         if (savedCategory == null || savedCategory.trim().isEmpty()) {
             savedCategory = "Uncategorized";
         }
-        final boolean findLastWatchedRow = !isPhoneLayout()
-                && lastChannel != null && category.equals(savedCategory);
 
         if (guidePreviewChannel == null) {
             Channel previewChannel = firstPreviewChannel;
@@ -8076,20 +8060,7 @@ if (categoryPrograms == null) {
         if (!guidePendingMoveChannelKey.isEmpty()) {
             restoreMovedGuideChannel(guideVerticalScroll, renderGeneration);
         }
-        if (findLastWatchedRow && lastWatchedRow[0] == null
-                && guidePendingMoveChannelKey.isEmpty()) {
-            guideVerticalScroll.post(new Runnable() {
-                @Override
-                public void run() {
-                    if (renderGeneration != guideRenderGeneration) return;
-                    if (lastWatchedRow[0] != null || guideAppendMoreRows == null) return;
-                    guideAppendMoreRows.run();
-                    if (lastWatchedRow[0] == null && guideAppendMoreRows != null) {
-                        guideVerticalScroll.post(this);
-                    }
-                }
-            });
-        }
+
     }
 
     private void restoreMovedGuideChannel(ScrollView rowScroll, int generation) {
