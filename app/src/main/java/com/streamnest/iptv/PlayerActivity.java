@@ -280,6 +280,20 @@ public class PlayerActivity extends Activity {
                 .getInt("aspect_mode", 0);
         applyAspectMode();
 
+        // Hide the unusable timeline for Live TV only.
+        if (getIntent().getBooleanExtra("is_live_stream", true)) {
+            View progressBar = playerView.findViewById(
+                    androidx.media3.ui.R.id.exo_progress);
+            View positionTime = playerView.findViewById(
+                    androidx.media3.ui.R.id.exo_position);
+            View durationTime = playerView.findViewById(
+                    androidx.media3.ui.R.id.exo_duration);
+
+            if (progressBar != null) progressBar.setVisibility(View.GONE);
+            if (positionTime != null) positionTime.setVisibility(View.GONE);
+            if (durationTime != null) durationTime.setVisibility(View.GONE);
+        }
+
         playbackSettingsButton = playerView.findViewById(
                 androidx.media3.ui.R.id.exo_settings);
         if (playbackSettingsButton != null) {
