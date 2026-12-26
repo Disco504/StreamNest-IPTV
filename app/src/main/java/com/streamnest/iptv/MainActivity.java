@@ -808,7 +808,7 @@ public class MainActivity extends Activity {
             int count = guideChannelNameCells.size();
             int targetIndex = (channelIndex + direction + count) % count;
             View target = guideChannelNameCells.get(targetIndex);
-            target.requestFocus();
+            if (!target.requestFocus()) return false;
             target.post(() -> target.requestRectangleOnScreen(
                     new android.graphics.Rect(0, 0,
                             target.getWidth(), target.getHeight()), true));
@@ -858,7 +858,7 @@ public class MainActivity extends Activity {
         View target = findGuideFocusableNearX(targetRow, targetX);
         if (target == null) return false;
 
-        target.requestFocus();
+        if (!target.requestFocus()) return false;
         target.post(() -> target.requestRectangleOnScreen(
                 new android.graphics.Rect(0, 0,
                         target.getWidth(), target.getHeight()), true));
