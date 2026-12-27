@@ -7400,18 +7400,11 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
 
         String epgDiagnostic = "EPG check — Parsed: " + programs.size()
                 + " | Matched: " + matched
-                + " | Current/upcoming: " + inWindow;
+                + " | Current/upcoming: " + inWindow
+                + " | Guide listings: " + totalVisible;
 
-        if (matched == 0) {
-            status.setText(epgDiagnostic
-                    + ". No programme channel IDs matched your playlist.");
-        } else if (totalVisible == 0) {
-            status.setText(epgDiagnostic
-                    + ". Matched programmes have no current/upcoming times.");
-        } else {
-            status.setText(epgDiagnostic
-                    + " | Guide listings: " + totalVisible);
-        }
+        android.widget.Toast.makeText(
+                this, epgDiagnostic, android.widget.Toast.LENGTH_LONG).show();
 
         java.util.List<String> categories = new ArrayList<>(grouped.keySet());
         applySavedGuideCategoryOrder(categories);
