@@ -6003,9 +6003,7 @@ private static class EpgProgram {
 
 
 
-        if (epgSources.length() == 0
-                || "xtream".equals(getPreferences(MODE_PRIVATE)
-                        .getString("last_connection", ""))) {
+        if (epgSources.length() == 0) {
             android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
             String connectionType = prefs.getString("last_connection", "");
             if ("xtream".equals(connectionType)) {
