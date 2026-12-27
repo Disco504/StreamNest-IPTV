@@ -5830,6 +5830,17 @@ private static class EpgProgram {
                 }
                 matches.add(channel);
             }
+
+            String xtreamStreamId = normalizeEpgId(channel.xtreamStreamId);
+            if (!xtreamStreamId.isEmpty()) {
+                String xtreamEpgId = "xtream:" + xtreamStreamId;
+                ArrayList<Channel> matches = channelMap.get(xtreamEpgId);
+                if (matches == null) {
+                    matches = new ArrayList<>();
+                    channelMap.put(xtreamEpgId, matches);
+                }
+                matches.add(channel);
+            }
         }
 
         tvGuideScreen = screen;
@@ -5992,7 +6003,9 @@ private static class EpgProgram {
 
 
 
-        if (epgSources.length() == 0) {
+        if (epgSources.length() == 0
+                || "xtream".equals(getPreferences(MODE_PRIVATE)
+                        .getString("last_connection", ""))) {
             android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
             String connectionType = prefs.getString("last_connection", "");
             if ("xtream".equals(connectionType)) {
@@ -6022,8 +6035,7 @@ private static class EpgProgram {
                             for (int i = offset; i < end; i++) {
                                 Channel channel = guideChannels.get(i);
                                 if (channel.xtreamStreamId != null
-                                        && !channel.xtreamStreamId.isEmpty()
-                                        && channel.tvgId != null && !channel.tvgId.isEmpty()) {
+                                        && !channel.xtreamStreamId.isEmpty()) {
                                     batch.add(pool.submit(
                                             () -> loadXtreamChannelEpg(api, channel)));
                                 }
@@ -6063,6 +6075,7 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
                 renderGuidePrograms(new ArrayList<>(), channelMap, status, categoryList, results);
             }
         } else {
+            renderGuidePrograms(new ArrayList<>(), channelMap, status, categoryList, results);
             Thread worker = new Thread(() -> {
                 ArrayList<EpgProgram> merged = new ArrayList<>();
 
@@ -6237,10 +6250,12 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
             String api, Channel channel) throws Exception {
         ArrayList<EpgProgram> programs = new ArrayList<>();
         if (channel.xtreamStreamId == null
-                || channel.xtreamStreamId.isEmpty()
-                || channel.tvgId == null || channel.tvgId.isEmpty()) {
+                || channel.xtreamStreamId.trim().isEmpty()) {
             return programs;
         }
+        String epgChannelId = channel.tvgId != null
+                && !channel.tvgId.trim().isEmpty()
+                ? channel.tvgId : "xtream:" + normalizeEpgId(channel.xtreamStreamId);
 
         String url = api + "&action=get_short_epg&stream_id="
                 + Uri.encode(channel.xtreamStreamId) + "&limit=6";
@@ -6298,7 +6313,7 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
                 if (title != null && !title.trim().isEmpty()
                         && start > 0 && stop > start) {
                     programs.add(new EpgProgram(
-                            channel.tvgId, title.trim(), "", start, stop));
+                            epgChannelId, title.trim(), "", start, stop));
                 }
             }
         } finally {
@@ -8408,8 +8423,9 @@ if (categoryPrograms == null) {
         long now = System.currentTimeMillis();
         EpgProgram current = null;
         EpgProgram next = null;
-        String channelId = channel.tvgId == null
-                ? "" : normalizeEpgId(channel.tvgId);
+        String channelId = channel.tvgId == null || channel.tvgId.trim().isEmpty()
+                ? "xtream:" + normalizeEpgId(channel.xtreamStreamId)
+                : normalizeEpgId(channel.tvgId);
 
         ArrayList<EpgProgram> channelPrograms = guideProgramsByChannel.get(channelId);
         if (channelPrograms != null) {
