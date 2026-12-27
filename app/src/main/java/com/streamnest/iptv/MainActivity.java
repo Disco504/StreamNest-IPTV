@@ -6066,10 +6066,36 @@ private static class EpgProgram {
                                 ArrayList<EpgProgram> sourcePrograms =
                                         loadXmltvPrograms(sourceUrl);
                                 programs.addAll(sourcePrograms);
+
+                                java.util.HashSet<String> sourceIds =
+                                        new java.util.HashSet<>();
+                                for (EpgProgram program : sourcePrograms) {
+                                    String id = normalizeEpgId(program.channelId);
+                                    if (!id.isEmpty()) sourceIds.add(id);
+                                }
+
+                                int matchedChannels = 0;
+                                StringBuilder matchedNames = new StringBuilder();
+                                for (Channel channel : channels) {
+                                    String id = normalizeEpgId(channel.tvgId);
+                                    if (!id.isEmpty() && sourceIds.contains(id)) {
+                                        matchedChannels++;
+                                        if (matchedNames.length() < 1200) {
+                                            if (matchedNames.length() > 0) {
+                                                matchedNames.append(", ");
+                                            }
+                                            matchedNames.append(channel.name);
+                                        }
+                                    }
+                                }
+
                                 android.util.Log.i("StreamNest",
-                                        "Loaded XMLTV source: "
+                                        "XMLTV SOURCE: "
                                                 + source.optString("name", "EPG source")
-                                                + ", programmes=" + sourcePrograms.size());
+                                                + " | parsed=" + sourcePrograms.size()
+                                                + " | matchedChannels=" + matchedChannels
+                                                + "/" + channels.size()
+                                                + " | matchingNames=" + matchedNames);
                             } catch (Exception e) {
                                 android.util.Log.w("StreamNest",
                                         "XMLTV source failed: "
@@ -6112,10 +6138,39 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
                     if (sourceUrl.isEmpty()) continue;
 
                     try {
-                        merged.addAll(loadXmltvPrograms(sourceUrl));
+                        ArrayList<EpgProgram> sourcePrograms =
+                                loadXmltvPrograms(sourceUrl);
+                        merged.addAll(sourcePrograms);
+
+                        java.util.HashSet<String> sourceIds =
+                                new java.util.HashSet<>();
+                        for (EpgProgram program : sourcePrograms) {
+                            String id = normalizeEpgId(program.channelId);
+                            if (!id.isEmpty()) sourceIds.add(id);
+                        }
+
+                        int matchedChannels = 0;
+                        StringBuilder matchedNames = new StringBuilder();
+                        for (Channel channel : channels) {
+                            String id = normalizeEpgId(channel.tvgId);
+                            if (!id.isEmpty() && sourceIds.contains(id)) {
+                                matchedChannels++;
+                                if (matchedNames.length() < 1200) {
+                                    if (matchedNames.length() > 0) {
+                                        matchedNames.append(", ");
+                                    }
+                                    matchedNames.append(channel.name);
+                                }
+                            }
+                        }
+
                         android.util.Log.i("StreamNest",
-                                "Loaded EPG source: "
-                                        + source.optString("name", "EPG source"));
+                                "XMLTV SOURCE: "
+                                        + source.optString("name", "EPG source")
+                                        + " | parsed=" + sourcePrograms.size()
+                                        + " | matchedChannels=" + matchedChannels
+                                        + "/" + channels.size()
+                                        + " | matchingNames=" + matchedNames);
                     } catch (Exception e) {
                         android.util.Log.w("StreamNest",
                                 "EPG source failed: "
