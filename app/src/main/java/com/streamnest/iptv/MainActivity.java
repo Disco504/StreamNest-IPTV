@@ -6049,7 +6049,13 @@ private static class EpgProgram {
                             }
                         }
 
-                        // Also load this playlist's configured XMLTV sources.
+                        } catch (Exception e) {
+                        android.util.Log.w("StreamNest", "Unable to load Xtream EPG", e);
+                    } finally {
+                        pool.shutdownNow();
+                    }
+
+// Also load this playlist's configured XMLTV sources.
                         for (int sourceIndex = 0;
                              sourceIndex < epgSources.length(); sourceIndex++) {
                             JSONObject source = epgSources.optJSONObject(sourceIndex);
@@ -6072,11 +6078,6 @@ private static class EpgProgram {
                                                 + source.optString("name", "EPG source"), e);
                             }
                         }
-                    } catch (Exception e) {
-                        android.util.Log.w("StreamNest", "Unable to load Xtream EPG", e);
-                    } finally {
-                        pool.shutdownNow();
-                    }
                     final ArrayList<EpgProgram> loaded = programs;
                     final java.util.HashMap<String, ArrayList<EpgProgram>> loadedIndex = buildGuideProgramIndex(loaded);
 android.util.Log.i("StreamNestTiming",
