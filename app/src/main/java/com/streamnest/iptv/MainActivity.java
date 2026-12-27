@@ -7329,6 +7329,7 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
         long now = System.currentTimeMillis();
         long horizon = now + 24L * 60L * 60L * 1000L;
         int matched = 0;
+        int inWindow = 0;
         Map<String, ArrayList<EpgProgram>> grouped = new java.util.LinkedHashMap<>();
         Map<String, Integer> categoryCounts = new HashMap<>();
             grouped.put("Favorites", new ArrayList<EpgProgram>());
@@ -7353,6 +7354,7 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
             if (matchingChannels == null || matchingChannels.isEmpty()) continue;
             matched++;
             if (program.stopMillis > now && program.startMillis < horizon) {
+                inWindow++;
                 Set<String> addedCategories = new HashSet<>();
                 for (Channel channel : matchingChannels) {
                     String category = channel.group;
@@ -7396,16 +7398,19 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
             totalVisible += list.size();
         }
 
+        String epgDiagnostic = "EPG check — Parsed: " + programs.size()
+                + " | Matched: " + matched
+                + " | Current/upcoming: " + inWindow;
+
         if (matched == 0) {
-            status.setText("No EPG programmes matched playlist channel IDs. "
-                    + programs.size() + " programmes were parsed. Check the EPG URL "
-                    + "and channel IDs.");
+            status.setText(epgDiagnostic
+                    + ". No programme channel IDs matched your playlist.");
         } else if (totalVisible == 0) {
-            status.setText("Matched " + matched + " EPG programmes, but none are "
-                    + "current or upcoming.");
+            status.setText(epgDiagnostic
+                    + ". Matched programmes have no current/upcoming times.");
         } else {
-            status.setText("Guide loaded: " + totalVisible + " listings across "
-                    + grouped.size() + " categories. Select a category on the left.");
+            status.setText(epgDiagnostic
+                    + " | Guide listings: " + totalVisible);
         }
 
         java.util.List<String> categories = new ArrayList<>(grouped.keySet());
