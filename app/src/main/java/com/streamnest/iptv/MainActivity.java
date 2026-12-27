@@ -6089,6 +6089,7 @@ android.util.Log.i("StreamNestTiming",
                         guideProgramsByChannel = loadedIndex;
 updateGuidePreviewProgramInfo(guidePreviewChannel);
                         renderGuidePrograms(loaded, channelMap, status, categoryList, results);
+                        showEpgDiagnostic(loaded, channelMap);
                         android.util.Log.i("StreamNestTiming",
                                 "Xtream guide render END: elapsedMs="
                                         + (System.currentTimeMillis() - renderStartTime));
@@ -6131,6 +6132,7 @@ runOnUiThread(() -> {
 updateGuidePreviewProgramInfo(guidePreviewChannel);
                     renderGuidePrograms(
                             loaded, channelMap, status, categoryList, results);
+                    showEpgDiagnostic(loaded, channelMap);
                     startupGuidePending = false;
                     startupPreviewSuppressed = false;
                     removeStartupCover();
@@ -7320,6 +7322,61 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
         view.setBackground(background);
     }
 
+    private void showEpgDiagnostic(
+            List<EpgProgram> programs,
+            Map<String, ArrayList<Channel>> channelMap) {
+
+        long now = System.currentTimeMillis();
+        long horizon = now + 24L * 60L * 60L * 1000L;
+
+        int matched = 0;
+        int inWindow = 0;
+        int totalVisible = 0;
+
+        for (EpgProgram program : programs) {
+            ArrayList<Channel> matchingChannels =
+                    channelMap.get(normalizeEpgId(program.channelId));
+
+            if (matchingChannels == null || matchingChannels.isEmpty()) {
+                continue;
+            }
+
+            matched++;
+
+            if (program.stopMillis > now
+                    && program.startMillis < horizon) {
+                inWindow++;
+
+                Set<String> addedCategories = new HashSet<>();
+
+                for (Channel channel : matchingChannels) {
+                    String category = channel.group;
+
+                    if (category == null || category.trim().isEmpty()) {
+                        category = "Uncategorized";
+                    }
+
+                    if (addedCategories.add(category)) {
+                        totalVisible++;
+
+                        if (favorites.contains(channel.url)
+                                && addedCategories.add("Favorites")) {
+                            totalVisible++;
+                        }
+                    }
+                }
+            }
+        }
+
+        String diagnostic = "EPG check — Parsed: " + programs.size()
+                + " | Matched: " + matched
+                + " | Current/upcoming: " + inWindow
+                + " | Guide listings: " + totalVisible;
+
+        android.widget.Toast.makeText(
+                this, diagnostic, android.widget.Toast.LENGTH_LONG).show();
+    }
+
     private void renderGuidePrograms(List<EpgProgram> programs,
             Map<String, ArrayList<Channel>> channelMap, TextView status,
             LinearLayout categoryList, LinearLayout results) {
@@ -7398,13 +7455,6 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
             totalVisible += list.size();
         }
 
-        String epgDiagnostic = "EPG check — Parsed: " + programs.size()
-                + " | Matched: " + matched
-                + " | Current/upcoming: " + inWindow
-                + " | Guide listings: " + totalVisible;
-
-        android.widget.Toast.makeText(
-                this, epgDiagnostic, android.widget.Toast.LENGTH_LONG).show();
 
         java.util.List<String> categories = new ArrayList<>(grouped.keySet());
         applySavedGuideCategoryOrder(categories);
