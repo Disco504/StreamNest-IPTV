@@ -6048,6 +6048,30 @@ private static class EpgProgram {
                                 }
                             }
                         }
+
+                        // Also load this playlist's configured XMLTV sources.
+                        for (int sourceIndex = 0;
+                             sourceIndex < epgSources.length(); sourceIndex++) {
+                            JSONObject source = epgSources.optJSONObject(sourceIndex);
+                            if (source == null) continue;
+
+                            String sourceUrl = source.optString("url", "").trim();
+                            if (sourceUrl.isEmpty()) continue;
+
+                            try {
+                                ArrayList<EpgProgram> sourcePrograms =
+                                        loadXmltvPrograms(sourceUrl);
+                                programs.addAll(sourcePrograms);
+                                android.util.Log.i("StreamNest",
+                                        "Loaded XMLTV source: "
+                                                + source.optString("name", "EPG source")
+                                                + ", programmes=" + sourcePrograms.size());
+                            } catch (Exception e) {
+                                android.util.Log.w("StreamNest",
+                                        "XMLTV source failed: "
+                                                + source.optString("name", "EPG source"), e);
+                            }
+                        }
                     } catch (Exception e) {
                         android.util.Log.w("StreamNest", "Unable to load Xtream EPG", e);
                     } finally {
@@ -6266,8 +6290,10 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
             connection.setReadTimeout(15000);
             connection.setRequestProperty("User-Agent", "StreamNestIPTV/1.0");
 
-            if (connection.getResponseCode() < 200
-                    || connection.getResponseCode() >= 300) {
+            int responseCode = connection.getResponseCode();
+            if (responseCode < 200 || responseCode >= 300) {
+                android.util.Log.w("StreamNest",
+                        "Xtream EPG HTTP error: " + responseCode);
                 return programs;
             }
 
@@ -6287,8 +6313,19 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
             if (listings == null) {
                 listings = response.optJSONArray("data");
             }
-            if (listings == null) return programs;
+            if (listings == null) {
+                android.util.Log.w("StreamNest",
+                        "Xtream EPG response has no listings array; keys="
+                                + response.names());
+                return programs;
+            }
+            if (listings.length() == 0) {
+                android.util.Log.w("StreamNest",
+                        "Xtream EPG returned an empty listings array");
+                return programs;
+            }
 
+            int parsedCount = 0;
             for (int i = 0; i < listings.length(); i++) {
                 JSONObject item = listings.optJSONObject(i);
                 if (item == null) continue;
@@ -6314,7 +6351,16 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
                         && start > 0 && stop > start) {
                     programs.add(new EpgProgram(
                             epgChannelId, title.trim(), "", start, stop));
+                    parsedCount++;
                 }
+            }
+            if (parsedCount == 0) {
+                android.util.Log.w("StreamNest",
+                        "Xtream EPG listings could not be parsed; entries="
+                                + listings.length());
+            } else {
+                android.util.Log.i("StreamNest",
+                        "Xtream EPG parsed programmes=" + parsedCount);
             }
         } finally {
             if (connection != null) connection.disconnect();
