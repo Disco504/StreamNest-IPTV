@@ -8484,6 +8484,8 @@ if (categoryPrograms == null) {
             background.setStroke(dp(2), Color.WHITE);
         } else if (playing) {
             background.setStroke(dp(2), BLUE);
+        } else if (isTelevisionDevice()) {
+            background.setStroke(dp(1), PANEL);
         }
         background.setCornerRadius(dp(4));
         cell.setBackground(background);
@@ -8507,6 +8509,8 @@ if (categoryPrograms == null) {
                 background.setStroke(dp(2), Color.WHITE);
             } else if (playing) {
                 background.setStroke(dp(2), BLUE);
+            } else if (isTelevisionDevice()) {
+                background.setStroke(dp(1), PANEL);
             }
             background.setCornerRadius(dp(4));
             cell.setBackground(background);
