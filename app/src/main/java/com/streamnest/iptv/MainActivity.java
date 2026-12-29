@@ -7904,13 +7904,16 @@ if (categoryPrograms == null) {
                         android.graphics.drawable.GradientDrawable gapBackground =
                                 new android.graphics.drawable.GradientDrawable();
                         gapBackground.setColor(isPhoneLayout() ? BLUE : PANEL);
-                        gapBackground.setCornerRadius(dp(4));
+                        gapBackground.setCornerRadius(dp(isPhoneLayout() ? 4 : 7));
                         gapBackground.setStroke(dp(1), 0xFF101827);
                         gapBrick.setBackground(gapBackground);
                         LinearLayout.LayoutParams gapParams =
                                 new LinearLayout.LayoutParams(
                                         Math.max(1, dp(gapMinutes * pixelsPerMinute)),
-                                        rowHeight);
+                                        rowHeight - dp(isPhoneLayout() ? 0 : 4));
+                        if (!isPhoneLayout()) {
+                            gapParams.setMargins(dp(1), dp(2), dp(1), dp(2));
+                        }
                         row.addView(gapBrick, gapParams);
                         gapCursor = gapStop;
                     }
@@ -7939,13 +7942,13 @@ if (categoryPrograms == null) {
                 android.graphics.drawable.GradientDrawable normalBrick =
                         new android.graphics.drawable.GradientDrawable();
                 normalBrick.setColor(isPhoneLayout() ? BLUE : PANEL);
-                normalBrick.setCornerRadius(dp(4));
+                normalBrick.setCornerRadius(dp(isPhoneLayout() ? 4 : 7));
                 normalBrick.setStroke(dp(1), 0xFF101827);
 
                 android.graphics.drawable.GradientDrawable focusedBrick =
                         new android.graphics.drawable.GradientDrawable();
                 focusedBrick.setColor(BLUE);
-                focusedBrick.setCornerRadius(dp(4));
+                focusedBrick.setCornerRadius(dp(isPhoneLayout() ? 4 : 7));
                 focusedBrick.setStroke(dp(1), 0xFF101827);
 
                 brick.setBackground(normalBrick);
@@ -7962,7 +7965,11 @@ if (categoryPrograms == null) {
                 selectGuideChannel(rowChannel);
             });
                 LinearLayout.LayoutParams brickParams =
-                        new LinearLayout.LayoutParams(brickWidth, rowHeight);
+                        new LinearLayout.LayoutParams(
+                                brickWidth, rowHeight - dp(isPhoneLayout() ? 0 : 4));
+                if (!isPhoneLayout()) {
+                    brickParams.setMargins(dp(1), dp(2), dp(1), dp(2));
+                }
                 if (!isPhoneLayout() && durationMillis >= 120L * 60L * 1000L) {
                     brick.setGravity(android.view.Gravity.TOP
                             | android.view.Gravity.CENTER_HORIZONTAL);
@@ -7997,13 +8004,16 @@ if (categoryPrograms == null) {
                 android.graphics.drawable.GradientDrawable gapBackground =
                         new android.graphics.drawable.GradientDrawable();
                 gapBackground.setColor(isPhoneLayout() ? BLUE : PANEL);
-                gapBackground.setCornerRadius(dp(4));
+                gapBackground.setCornerRadius(dp(isPhoneLayout() ? 4 : 7));
                 gapBackground.setStroke(dp(1), 0xFF101827);
                 gapBrick.setBackground(gapBackground);
                 LinearLayout.LayoutParams gapParams =
                         new LinearLayout.LayoutParams(
                                 Math.max(1, dp(gapMinutes * pixelsPerMinute)),
-                                rowHeight);
+                                rowHeight - dp(isPhoneLayout() ? 0 : 4));
+                if (!isPhoneLayout()) {
+                    gapParams.setMargins(dp(1), dp(2), dp(1), dp(2));
+                }
                 row.addView(gapBrick, gapParams);
                 cursor = gapStop;
             }
@@ -8467,7 +8477,8 @@ if (categoryPrograms == null) {
 
         android.graphics.drawable.GradientDrawable background =
                 new android.graphics.drawable.GradientDrawable();
-        background.setColor(focused ? BLUE : PANEL);
+        background.setColor(focused ? BLUE
+                : (isPhoneLayout() ? PANEL : 0xFF0B1220));
 
         if (focused) {
             background.setStroke(dp(2), Color.WHITE);
@@ -8489,7 +8500,8 @@ if (categoryPrograms == null) {
 
             android.graphics.drawable.GradientDrawable background =
                     new android.graphics.drawable.GradientDrawable();
-            background.setColor(cell.hasFocus() ? BLUE : PANEL);
+            background.setColor(cell.hasFocus() ? BLUE
+                    : (isPhoneLayout() ? PANEL : 0xFF0B1220));
 
             if (cell.hasFocus()) {
                 background.setStroke(dp(2), Color.WHITE);
@@ -8506,11 +8518,13 @@ if (categoryPrograms == null) {
                 new android.graphics.drawable.GradientDrawable();
         normal.setColor(isPhoneLayout() ? BLUE : PANEL);
         normal.setStroke(dp(1), 0xFF101827);
+        normal.setCornerRadius(dp(isPhoneLayout() ? 4 : 7));
 
         android.graphics.drawable.GradientDrawable focused =
                 new android.graphics.drawable.GradientDrawable();
         focused.setColor(BLUE);
         focused.setStroke(dp(1), 0xFF101827);
+        focused.setCornerRadius(dp(isPhoneLayout() ? 4 : 7));
 
         brick.setBackground(normal);
         brick.setFocusable(true);
