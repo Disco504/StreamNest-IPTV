@@ -7654,15 +7654,16 @@ if (categoryPrograms == null) {
 
         LinearLayout channelRows = new LinearLayout(this);
         channelRows.setOrientation(LinearLayout.VERTICAL);
-        channelRows.setDividerDrawable(new android.graphics.drawable.ColorDrawable(0xFF101827));
-        channelRows.setShowDividers(isPhoneLayout() ? LinearLayout.SHOW_DIVIDER_NONE : LinearLayout.SHOW_DIVIDER_MIDDLE);
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout stationaryLabels = new LinearLayout(this);
-        stationaryLabels.setOrientation(LinearLayout.VERTICAL);
-        grid.setDividerDrawable(
-                new android.graphics.drawable.ColorDrawable(0xFF101827));
-        grid.setShowDividers(isPhoneLayout() ? LinearLayout.SHOW_DIVIDER_NONE : LinearLayout.SHOW_DIVIDER_MIDDLE);
+        if (!isPhoneLayout() && !isTelevisionDevice()) {
+            android.graphics.drawable.ColorDrawable guideDivider =
+                    new android.graphics.drawable.ColorDrawable(0xFF101827);
+            channelRows.setDividerDrawable(guideDivider);
+            channelRows.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+            grid.setDividerDrawable(guideDivider);
+            grid.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        }
 
         LinearLayout timeHeader = new LinearLayout(this);
         timeHeader.setOrientation(LinearLayout.HORIZONTAL);
@@ -7754,9 +7755,11 @@ if (categoryPrograms == null) {
 
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setDividerDrawable(
-                    new android.graphics.drawable.ColorDrawable(0xFF101827));
-            row.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+            if (!isTelevisionDevice()) {
+                row.setDividerDrawable(
+                        new android.graphics.drawable.ColorDrawable(0xFF101827));
+                row.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+            }
 
             String rowName = rowChannel.name == null || rowChannel.name.trim().isEmpty() ? "Unnamed channel" : rowChannel.name;
 
@@ -7870,8 +7873,8 @@ if (categoryPrograms == null) {
                         hourLabels.addView(name, new LinearLayout.LayoutParams(
                                 0, -1, 1f));
                     }
-                    brick.addView(hourLabels, new android.widget.FrameLayout.LayoutParams(
-                            -1, -1));
+                    brick.addView(hourLabels,
+                            new android.widget.FrameLayout.LayoutParams(-1, -1));
                     row.addView(brick, new LinearLayout.LayoutParams(
                             dp(120 * pixelsPerMinute), rowHeight));
                 }
@@ -8487,7 +8490,7 @@ if (categoryPrograms == null) {
         } else if (isTelevisionDevice()) {
             background.setStroke(dp(1), PANEL);
         }
-        background.setCornerRadius(dp(4));
+        background.setCornerRadius(dp(isTelevisionDevice() ? 7 : 4));
         cell.setBackground(background);
     }
 
@@ -8512,7 +8515,7 @@ if (categoryPrograms == null) {
             } else if (isTelevisionDevice()) {
                 background.setStroke(dp(1), PANEL);
             }
-            background.setCornerRadius(dp(4));
+            background.setCornerRadius(dp(isTelevisionDevice() ? 7 : 4));
             cell.setBackground(background);
         }
     }
