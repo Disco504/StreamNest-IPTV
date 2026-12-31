@@ -7656,6 +7656,8 @@ if (categoryPrograms == null) {
         channelRows.setOrientation(LinearLayout.VERTICAL);
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout stationaryLabels = new LinearLayout(this);
+        stationaryLabels.setOrientation(LinearLayout.VERTICAL);
         if (!isPhoneLayout() && !isTelevisionDevice()) {
             android.graphics.drawable.ColorDrawable guideDivider =
                     new android.graphics.drawable.ColorDrawable(0xFF101827);
