@@ -5858,7 +5858,16 @@ private static class EpgProgram {
         previewPlayerView.setResizeMode(
                 androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM);
         previewPlayerView.setFocusable(false);
-        previewPlayerView.setBackgroundColor(Color.BLACK);
+        if (isTelevisionDevice()) {
+            android.graphics.drawable.GradientDrawable previewBackground =
+                    new android.graphics.drawable.GradientDrawable();
+            previewBackground.setColor(Color.BLACK);
+            previewBackground.setCornerRadius(dp(7));
+            previewPlayerView.setBackground(previewBackground);
+            previewPlayerView.setClipToOutline(true);
+        } else {
+            previewPlayerView.setBackgroundColor(Color.BLACK);
+        }
         if (isTelevisionDevice()) {
             PlaybackManager playbackManager = PlaybackManager.get(this);
             ExoPlayer sharedPlayer = playbackManager.getPlayer();
