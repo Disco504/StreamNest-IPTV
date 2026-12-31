@@ -5884,7 +5884,16 @@ private static class EpgProgram {
         LinearLayout previewInfo = new LinearLayout(this);
         previewInfo.setOrientation(phoneGuideLayout
                 ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        previewInfo.setBackgroundColor(PANEL);
+        if (phoneGuideLayout) {
+            previewInfo.setBackgroundColor(PANEL);
+        } else {
+            android.graphics.drawable.GradientDrawable infoBackground =
+                    new android.graphics.drawable.GradientDrawable();
+            infoBackground.setColor(0xFF0B1220);
+            infoBackground.setStroke(dp(1), PANEL);
+            infoBackground.setCornerRadius(dp(7));
+            previewInfo.setBackground(infoBackground);
+        }
         previewInfo.setPadding(dp(10), 0, dp(8), phoneGuideLayout ? 0 : dp(8));
         guidePreviewChannelLogoView = new android.widget.ImageView(this);
         guidePreviewChannelLogoView.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
