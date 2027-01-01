@@ -15,6 +15,8 @@ import java.nio.charset.StandardCharsets;
 
 import org.xmlpull.v1.XmlPullParser;
 import java.io.InputStream;
+import java.util.zip.ZipInputStream;
+import java.io.PushbackInputStream;
 import java.util.zip.GZIPInputStream;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -6229,66 +6231,239 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
             URL url = new URL(epgUrl);
             connection = (HttpURLConnection) url.openConnection();
             connection.setConnectTimeout(15000);
-            connection.setReadTimeout(20000);
+            connection.setReadTimeout(30000);
             connection.setRequestProperty("User-Agent", "StreamNestIPTV/1.0");
             connection.setRequestProperty("Accept-Encoding", "gzip");
 
             InputStream rawInput = connection.getInputStream();
             String contentEncoding = connection.getContentEncoding();
-            boolean gzip = (contentEncoding != null
-                    && contentEncoding.toLowerCase(Locale.US).contains("gzip"))
-                    || url.getPath().toLowerCase(Locale.US).endsWith(".gz");
+            boolean forceGzip = contentEncoding != null
+                    && contentEncoding.toLowerCase(Locale.US).contains("gzip");
 
-            try (InputStream input = gzip
-                    ? new GZIPInputStream(rawInput) : rawInput) {
-                XmlPullParser parser = Xml.newPullParser();
-                parser.setInput(input, "UTF-8");
-
-                String currentChannel = null;
-                String currentTitle = null;
-                String currentDescription = null;
-                long currentStart = 0;
-                long currentStop = 0;
-                int event = parser.getEventType();
-
-                while (event != XmlPullParser.END_DOCUMENT
-                        && programs.size() < 100000) {
-                    if (event == XmlPullParser.START_TAG
-                            && "programme".equals(parser.getName())) {
-                        currentChannel = parser.getAttributeValue(null, "channel");
-                        currentTitle = null;
-                        currentDescription = null;
-                        currentStart = parseXmltvTime(
-                                parser.getAttributeValue(null, "start"));
-                        currentStop = parseXmltvTime(
-                                parser.getAttributeValue(null, "stop"));
-                    } else if (event == XmlPullParser.START_TAG
-                            && "title".equals(parser.getName())
-                            && currentChannel != null) {
-                        currentTitle = parser.nextText();
-                    } else if (event == XmlPullParser.START_TAG
-                            && "desc".equals(parser.getName())
-                            && currentChannel != null) {
-                        currentDescription = parser.nextText();
-                    } else if (event == XmlPullParser.END_TAG
-                            && "programme".equals(parser.getName())) {
-                        if (currentChannel != null && currentTitle != null
-                                && currentStart > 0 && currentStop > currentStart) {
-                            programs.add(new EpgProgram(
-                                    currentChannel, currentTitle.trim(),
-                                    currentDescription, currentStart, currentStop));
-                        }
-                        currentChannel = null;
-                        currentTitle = null;
-                        currentDescription = null;
-                    }
-                    event = parser.next();
-                }
+            try (InputStream input = rawInput) {
+                parseXmltvStream(input, programs, forceGzip);
             }
+
+            android.util.Log.i("StreamNest",
+                    "XMLTV parsed programmes=" + programs.size()
+                            + " from " + url.getHost());
             return programs;
         } finally {
             if (connection != null) connection.disconnect();
         }
+    }
+
+    // Detect gzip and ZIP by file signature, not just the URL extension.
+    private void parseXmltvStream(
+            InputStream source,
+            ArrayList<EpgProgram> programs,
+            boolean forceGzip) throws Exception {
+
+        java.io.PushbackInputStream input =
+                new java.io.PushbackInputStream(source, 4);
+
+        byte[] signature = new byte[4];
+        int count = 0;
+        while (count < signature.length) {
+            int read = input.read(signature, count, signature.length - count);
+            if (read <= 0) break;
+            count += read;
+        }
+        if (count > 0) input.unread(signature, 0, count);
+
+        boolean gzip = forceGzip
+                || (count >= 2
+                && (signature[0] & 0xFF) == 0x1F
+                && (signature[1] & 0xFF) == 0x8B);
+
+        boolean zip = count >= 4
+                && signature[0] == 'P'
+                && signature[1] == 'K'
+                && (signature[2] == 3 || signature[2] == 5
+                    || signature[2] == 7)
+                && (signature[3] == 4 || signature[3] == 6
+                    || signature[3] == 8);
+
+        if (gzip) {
+            try (GZIPInputStream decompressed = new GZIPInputStream(input)) {
+                parseXmltvStream(decompressed, programs, false);
+            }
+            return;
+        }
+
+        if (zip) {
+            try (java.util.zip.ZipInputStream archive =
+                         new java.util.zip.ZipInputStream(input)) {
+                java.util.zip.ZipEntry entry;
+                while ((entry = archive.getNextEntry()) != null) {
+                    if (!entry.isDirectory()) {
+                        try {
+                            parseXmltvDocument(archive, programs);
+                        } catch (Exception e) {
+                            android.util.Log.w("StreamNest",
+                                    "Unable to parse XMLTV ZIP entry: "
+                                            + entry.getName(), e);
+                        }
+                    }
+                    archive.closeEntry();
+                }
+            }
+            return;
+        }
+
+        parseXmltvDocument(input, programs);
+    }
+
+    private void parseXmltvDocument(
+            InputStream input,
+            ArrayList<EpgProgram> programs) throws Exception {
+
+        int firstProgram = programs.size();
+        Map<String, String> channelAliases = new HashMap<>();
+
+        XmlPullParser parser = Xml.newPullParser();
+        parser.setInput(input, "UTF-8");
+
+        String currentChannel = null;
+        ArrayList<String> currentDisplayNames = new ArrayList<>();
+        String currentTitle = null;
+        String currentDescription = null;
+        long currentStart = 0;
+        long currentStop = 0;
+
+        int event = parser.getEventType();
+        while (event != XmlPullParser.END_DOCUMENT
+                && programs.size() < 100000) {
+
+            if (event == XmlPullParser.START_TAG
+                    && "channel".equals(parser.getName())) {
+                currentChannel = parser.getAttributeValue(null, "id");
+                currentDisplayNames.clear();
+
+            } else if (event == XmlPullParser.START_TAG
+                    && "display-name".equals(parser.getName())
+                    && currentChannel != null) {
+                String displayName = parser.nextText();
+                if (displayName != null && !displayName.trim().isEmpty()) {
+                    currentDisplayNames.add(displayName.trim());
+                }
+
+            } else if (event == XmlPullParser.END_TAG
+                    && "channel".equals(parser.getName())) {
+                if (currentChannel != null) {
+                    for (String displayName : currentDisplayNames) {
+                        String matchedId = findXmltvChannelMatch(
+                                currentChannel, displayName);
+                        if (matchedId != null && !matchedId.isEmpty()) {
+                            channelAliases.put(
+                                    normalizeEpgId(currentChannel), matchedId);
+                            break;
+                        }
+                    }
+                }
+                currentChannel = null;
+                currentDisplayNames.clear();
+
+            } else if (event == XmlPullParser.START_TAG
+                    && "programme".equals(parser.getName())) {
+                currentChannel = parser.getAttributeValue(null, "channel");
+                currentTitle = null;
+                currentDescription = null;
+                currentStart = parseXmltvTime(
+                        parser.getAttributeValue(null, "start"));
+                currentStop = parseXmltvTime(
+                        parser.getAttributeValue(null, "stop"));
+
+            } else if (event == XmlPullParser.START_TAG
+                    && "title".equals(parser.getName())
+                    && currentStart > 0) {
+                currentTitle = parser.nextText();
+
+            } else if (event == XmlPullParser.START_TAG
+                    && "desc".equals(parser.getName())
+                    && currentStart > 0) {
+                currentDescription = parser.nextText();
+
+            } else if (event == XmlPullParser.END_TAG
+                    && "programme".equals(parser.getName())) {
+                if (currentChannel != null && currentTitle != null
+                        && currentStart > 0 && currentStop > currentStart) {
+                    programs.add(new EpgProgram(
+                            currentChannel, currentTitle.trim(),
+                            currentDescription, currentStart, currentStop));
+                }
+                currentChannel = null;
+                currentTitle = null;
+                currentDescription = null;
+            }
+
+            event = parser.next();
+        }
+
+        // Apply aliases after parsing so channel declarations can appear
+        // before or after programme entries in the XMLTV document.
+        for (int i = firstProgram; i < programs.size(); i++) {
+            EpgProgram program = programs.get(i);
+            String matchedId = channelAliases.get(
+                    normalizeEpgId(program.channelId));
+            if (matchedId != null && !matchedId.isEmpty()) {
+                program.channelId = matchedId;
+            }
+        }
+    }
+
+    private String findXmltvChannelMatch(
+            String epgId, String displayName) {
+
+        String normalizedId = normalizeEpgId(epgId);
+        String normalizedName = normalizeXmltvName(displayName);
+
+        // Prefer exact provider IDs before attempting an exact name match.
+        for (Channel channel : channels) {
+            if (channel == null) continue;
+
+            if (normalizedId.equals(normalizeEpgId(channel.tvgId))) {
+                return normalizeEpgId(channel.tvgId);
+            }
+
+            String streamId = normalizeEpgId(channel.xtreamStreamId);
+            if (!streamId.isEmpty()
+                    && normalizedId.equals(streamId)) {
+                return "xtream:" + streamId;
+            }
+        }
+
+        if (normalizedName.isEmpty()) return null;
+
+        for (Channel channel : channels) {
+            if (channel == null) continue;
+
+            if (normalizedName.equals(normalizeXmltvName(channel.name))) {
+                String tvgId = normalizeEpgId(channel.tvgId);
+                if (!tvgId.isEmpty()) return tvgId;
+
+                String streamId = normalizeEpgId(channel.xtreamStreamId);
+                if (!streamId.isEmpty()) return "xtream:" + streamId;
+            }
+        }
+
+        return null;
+    }
+
+    private String normalizeXmltvName(String value) {
+        if (value == null) return "";
+
+        String lower = value.toLowerCase(Locale.US).trim();
+        StringBuilder normalized = new StringBuilder();
+
+        for (int i = 0; i < lower.length(); i++) {
+            char c = lower.charAt(i);
+            if (Character.isLetterOrDigit(c)) {
+                normalized.append(c);
+            }
+        }
+
+        return normalized.toString();
     }
 
     private void updateActivePlaylist() {
@@ -8616,7 +8791,18 @@ if (categoryPrograms == null) {
                 ? "xtream:" + normalizeEpgId(channel.xtreamStreamId)
                 : normalizeEpgId(channel.tvgId);
 
-        ArrayList<EpgProgram> channelPrograms = guideProgramsByChannel.get(channelId);
+        ArrayList<EpgProgram> channelPrograms =
+                guideProgramsByChannel.get(channelId);
+
+        // If the TVG ID has no listings, also try the Xtream stream ID.
+        if ((channelPrograms == null || channelPrograms.isEmpty())
+                && channel.xtreamStreamId != null
+                && !channel.xtreamStreamId.trim().isEmpty()) {
+            String xtreamId =
+                    "xtream:" + normalizeEpgId(channel.xtreamStreamId);
+            channelPrograms = guideProgramsByChannel.get(xtreamId);
+        }
+
         if (channelPrograms != null) {
             for (EpgProgram program : channelPrograms) {
                 if (program.startMillis <= now && program.stopMillis > now) {
