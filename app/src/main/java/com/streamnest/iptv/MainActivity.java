@@ -4574,12 +4574,20 @@ public class MainActivity extends Activity {
                 existing.optString("url", ""));
         content.addView(urlInput);
 
+        LinearLayout enabledRow = new LinearLayout(this);
+        enabledRow.setOrientation(LinearLayout.HORIZONTAL);
+        enabledRow.setGravity(Gravity.CENTER_VERTICAL);
+        enabledRow.setPadding(dp(8), dp(5), dp(4), dp(5));
+
+        TextView enabledLabel = label("Enable this XMLTV source", 15);
+        enabledRow.addView(enabledLabel, new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
         android.widget.Switch enabledSwitch = new android.widget.Switch(this);
-        enabledSwitch.setText("Enable this XMLTV source");
-        enabledSwitch.setTextColor(WHITE);
         enabledSwitch.setChecked(existing == null
                 || existing.optBoolean("enabled", true));
-        content.addView(enabledSwitch);
+        enabledRow.addView(enabledSwitch);
+        content.addView(enabledRow);
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle(editIndex >= 0 ? "EDIT EPG SOURCE" : "ADD EPG SOURCE")
