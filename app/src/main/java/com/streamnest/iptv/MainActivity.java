@@ -6120,10 +6120,10 @@ private static class EpgProgram {
                                     android.util.Log.w("StreamNest", "Xtream EPG request failed", e);
                                 }
                             }
-                            publishGuideEpgProgress(
-                                    programs, channelMap, status, categoryList, results);
                         }
 
+                            publishGuideEpgProgress(
+                                    programs, channelMap, status, categoryList, results);
                         } catch (Exception e) {
                         android.util.Log.w("StreamNest", "Unable to load Xtream EPG", e);
                     } finally {
