@@ -6122,6 +6122,8 @@ private static class EpgProgram {
                             }
                         }
 
+                            publishGuideEpgProgress(
+                                    programs, channelMap, status, categoryList, results);
                         } catch (Exception e) {
                         android.util.Log.w("StreamNest", "Unable to load Xtream EPG", e);
                     } finally {
@@ -6142,6 +6144,8 @@ private static class EpgProgram {
                                 ArrayList<EpgProgram> sourcePrograms =
                                         loadXmltvPrograms(sourceUrl);
                                 programs.addAll(sourcePrograms);
+                                publishGuideEpgProgress(
+                                        programs, channelMap, status, categoryList, results);
 
                                 java.util.HashSet<String> sourceIds =
                                         new java.util.HashSet<>();
@@ -6219,6 +6223,8 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
                         ArrayList<EpgProgram> sourcePrograms =
                                 loadXmltvPrograms(sourceUrl);
                         merged.addAll(sourcePrograms);
+                        publishGuideEpgProgress(
+                                merged, channelMap, status, categoryList, results);
 
                         java.util.HashSet<String> sourceIds =
                                 new java.util.HashSet<>();
@@ -6279,6 +6285,56 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
         }
     }
 
+
+    private void publishGuideEpgProgress(
+            List<EpgProgram> programs,
+            Map<String, ArrayList<Channel>> channelMap,
+            TextView status,
+            LinearLayout categoryList,
+            LinearLayout results) {
+        final ArrayList<EpgProgram> snapshot = new ArrayList<>(programs);
+        removeDuplicateEpgPrograms(snapshot);
+        final java.util.HashMap<String, ArrayList<EpgProgram>> index =
+                buildGuideProgramIndex(snapshot);
+
+        runOnUiThread(() -> {
+            if (!showingTvGuide || tvGuideScreen == null) return;
+
+            String selectedCategory = null;
+            boolean restoreCategoryFocus = false;
+
+            for (int i = 0; i < categoryList.getChildCount(); i++) {
+                View child = categoryList.getChildAt(i);
+                if (child instanceof TextView
+                        && (child.isSelected() || child.hasFocus())) {
+                    Object tag = child.getTag();
+                    if (tag instanceof String) {
+                        selectedCategory = (String) tag;
+                    }
+                    restoreCategoryFocus = child.hasFocus();
+                    break;
+                }
+            }
+
+            guidePrograms = snapshot;
+            guideProgramsByChannel = index;
+            updateGuidePreviewProgramInfo(guidePreviewChannel);
+            renderGuidePrograms(snapshot, channelMap, status, categoryList, results);
+
+            if (selectedCategory != null) {
+                for (int i = 0; i < categoryList.getChildCount(); i++) {
+                    View child = categoryList.getChildAt(i);
+                    if (selectedCategory.equals(child.getTag())) {
+                        child.performClick();
+                        if (restoreCategoryFocus) {
+                            child.requestFocus();
+                        }
+                        break;
+                    }
+                }
+            }
+        });
+    }
 
     private ArrayList<EpgProgram> loadXmltvPrograms(String epgUrl)
             throws Exception {
