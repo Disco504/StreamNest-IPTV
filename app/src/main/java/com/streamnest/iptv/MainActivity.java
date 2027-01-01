@@ -4574,6 +4574,13 @@ public class MainActivity extends Activity {
                 existing.optString("url", ""));
         content.addView(urlInput);
 
+        android.widget.Switch enabledSwitch = new android.widget.Switch(this);
+        enabledSwitch.setText("Enable this XMLTV source");
+        enabledSwitch.setTextColor(WHITE);
+        enabledSwitch.setChecked(existing == null
+                || existing.optBoolean("enabled", true));
+        content.addView(enabledSwitch);
+
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle(editIndex >= 0 ? "EDIT EPG SOURCE" : "ADD EPG SOURCE")
                 .setView(content)
@@ -4598,6 +4605,7 @@ public class MainActivity extends Activity {
                     try {
                         source.put("name", name);
                         source.put("url", url);
+                        source.put("enabled", enabledSwitch.isChecked());
 
                         if (editIndex >= 0 && editIndex < sources.length()) {
                             sources.put(editIndex, source);
@@ -6117,6 +6125,7 @@ private static class EpgProgram {
                              sourceIndex < epgSources.length(); sourceIndex++) {
                             JSONObject source = epgSources.optJSONObject(sourceIndex);
                             if (source == null) continue;
+                            if (!source.optBoolean("enabled", true)) continue;
 
                             String sourceUrl = source.optString("url", "").trim();
                             if (sourceUrl.isEmpty()) continue;
@@ -6193,6 +6202,7 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
                      sourceIndex < epgSources.length(); sourceIndex++) {
                     JSONObject source = epgSources.optJSONObject(sourceIndex);
                     if (source == null) continue;
+                    if (!source.optBoolean("enabled", true)) continue;
 
                     String sourceUrl = source.optString("url", "").trim();
                     if (sourceUrl.isEmpty()) continue;
