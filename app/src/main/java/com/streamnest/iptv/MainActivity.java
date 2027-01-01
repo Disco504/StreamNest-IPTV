@@ -5750,6 +5750,43 @@ private static class EpgProgram {
         }
     }
 
+    private void removeDuplicateEpgPrograms(ArrayList<EpgProgram> programs) {
+        if (programs == null || programs.size() < 2) {
+            return;
+        }
+
+        java.util.HashMap<String, EpgProgram> uniqueByKey = new java.util.HashMap<>();
+        ArrayList<EpgProgram> uniquePrograms = new ArrayList<>();
+
+        for (EpgProgram program : programs) {
+            if (program == null) {
+                continue;
+            }
+
+            String title = program.title == null
+                    ? "" : program.title.trim().toLowerCase(Locale.US);
+
+            String key = normalizeEpgId(program.channelId) + "|"
+                    + program.startMillis + "|"
+                    + program.stopMillis + "|"
+                    + title;
+
+            EpgProgram existing = uniqueByKey.get(key);
+
+            if (existing == null) {
+                uniqueByKey.put(key, program);
+                uniquePrograms.add(program);
+            } else if ((existing.description == null || existing.description.trim().isEmpty())
+                    && program.description != null
+                    && !program.description.trim().isEmpty()) {
+                existing.description = program.description;
+            }
+        }
+
+        programs.clear();
+        programs.addAll(uniquePrograms);
+    }
+
     private void showTvGuideFromMenu() {
         showTvGuideFromMenu(true);
     }
@@ -6023,7 +6060,9 @@ private static class EpgProgram {
 
 
 
-        if (epgSources.length() == 0) {
+        if (epgSources.length() == 0
+                || "xtream".equals(getPreferences(MODE_PRIVATE)
+                        .getString("last_connection", ""))) {
             android.content.SharedPreferences prefs = getPreferences(MODE_PRIVATE);
             String connectionType = prefs.getString("last_connection", "");
             if ("xtream".equals(connectionType)) {
@@ -6122,6 +6161,7 @@ private static class EpgProgram {
                                                 + source.optString("name", "EPG source"), e);
                             }
                         }
+                                        removeDuplicateEpgPrograms(programs);
                     final ArrayList<EpgProgram> loaded = programs;
                     final java.util.HashMap<String, ArrayList<EpgProgram>> loadedIndex = buildGuideProgramIndex(loaded);
 android.util.Log.i("StreamNestTiming",
