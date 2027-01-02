@@ -6379,6 +6379,46 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
         int firstProgram = programs.size();
         Map<String, String> channelAliases = new HashMap<>();
 
+        // Build channel matching indexes once instead of scanning the
+        // complete playlist for every XMLTV channel declaration.
+        Map<String, String> channelIdMatches = new HashMap<>();
+        Map<String, String> channelNameMatches = new HashMap<>();
+
+        for (Channel channel : channels) {
+            if (channel == null) continue;
+
+            String tvgId = normalizeEpgId(channel.tvgId);
+            String streamId = normalizeEpgId(channel.xtreamStreamId);
+
+            // Preserve the original playlist order and per-channel priority.
+            if (!tvgId.isEmpty()) {
+                if (!channelIdMatches.containsKey(tvgId)) {
+                    channelIdMatches.put(tvgId, tvgId);
+                }
+            }
+            if (!streamId.isEmpty()) {
+                if (!channelIdMatches.containsKey(streamId)) {
+                    channelIdMatches.put(
+                            streamId, "xtream:" + streamId);
+                }
+            }
+
+            String normalizedName = normalizeXmltvName(channel.name);
+            if (!normalizedName.isEmpty()) {
+                String matchedId = !tvgId.isEmpty()
+                        ? tvgId
+                        : (!streamId.isEmpty()
+                                ? "xtream:" + streamId : null);
+
+                if (matchedId != null) {
+                    if (!channelNameMatches.containsKey(normalizedName)) {
+                        channelNameMatches.put(
+                                normalizedName, matchedId);
+                    }
+                }
+            }
+        }
+
         XmlPullParser parser = Xml.newPullParser();
         parser.setInput(input, "UTF-8");
 
@@ -6409,14 +6449,22 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
             } else if (event == XmlPullParser.END_TAG
                     && "channel".equals(parser.getName())) {
                 if (currentChannel != null) {
-                    for (String displayName : currentDisplayNames) {
-                        String matchedId = findXmltvChannelMatch(
-                                currentChannel, displayName);
-                        if (matchedId != null && !matchedId.isEmpty()) {
-                            channelAliases.put(
-                                    normalizeEpgId(currentChannel), matchedId);
-                            break;
+                    String normalizedId = normalizeEpgId(currentChannel);
+                    String matchedId = channelIdMatches.get(normalizedId);
+
+                    if (matchedId == null) {
+                        for (String displayName : currentDisplayNames) {
+                            String normalizedName =
+                                    normalizeXmltvName(displayName);
+                            matchedId = channelNameMatches.get(normalizedName);
+                            if (matchedId != null && !matchedId.isEmpty()) {
+                                break;
+                            }
                         }
+                    }
+
+                    if (matchedId != null && !matchedId.isEmpty()) {
+                        channelAliases.put(normalizedId, matchedId);
                     }
                 }
                 currentChannel = null;
@@ -6468,44 +6516,6 @@ updateGuidePreviewProgramInfo(guidePreviewChannel);
                 program.channelId = matchedId;
             }
         }
-    }
-
-    private String findXmltvChannelMatch(
-            String epgId, String displayName) {
-
-        String normalizedId = normalizeEpgId(epgId);
-        String normalizedName = normalizeXmltvName(displayName);
-
-        // Prefer exact provider IDs before attempting an exact name match.
-        for (Channel channel : channels) {
-            if (channel == null) continue;
-
-            if (normalizedId.equals(normalizeEpgId(channel.tvgId))) {
-                return normalizeEpgId(channel.tvgId);
-            }
-
-            String streamId = normalizeEpgId(channel.xtreamStreamId);
-            if (!streamId.isEmpty()
-                    && normalizedId.equals(streamId)) {
-                return "xtream:" + streamId;
-            }
-        }
-
-        if (normalizedName.isEmpty()) return null;
-
-        for (Channel channel : channels) {
-            if (channel == null) continue;
-
-            if (normalizedName.equals(normalizeXmltvName(channel.name))) {
-                String tvgId = normalizeEpgId(channel.tvgId);
-                if (!tvgId.isEmpty()) return tvgId;
-
-                String streamId = normalizeEpgId(channel.xtreamStreamId);
-                if (!streamId.isEmpty()) return "xtream:" + streamId;
-            }
-        }
-
-        return null;
     }
 
     private String normalizeXmltvName(String value) {
